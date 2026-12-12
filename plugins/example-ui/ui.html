@@ -1,0 +1,13 @@
+<div style="font-size:13px;line-height:1.7">
+  <div style="font-weight:600;margin-bottom:6px">示例插件面板</div>
+  <div style="color:#8b94a3">
+    这段 HTML 来自 <code style="color:#4ea1ff">plugins/example-ui/ui.html</code>，
+    属于<b>持久化覆盖</b>：只要插件保持启用，重启控制台仍会注入；
+    停用插件或回滚检查点即可还原。
+  </div>
+  <ul style="color:#8b94a3;padding-left:18px;margin:8px 0">
+    <li>入口脚本：main.lua（可调用 hclaw.* 宿主 API）</li>
+    <li>权限声明：plugin.json 的 permissions</li>
+    <li>与运行时 ui.patch 的区别：后者只在本次进程内生效</li>
+  </ul>
+</div>

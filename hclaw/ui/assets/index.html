@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>hclaw 控制台</title>
+<style>
+  :root{
+    --bg:#0e1013; --panel:#15181d; --line:#242a32; --ink:#e6e9ee;
+    --dim:#8b94a3; --accent:#4ea1ff; --ok:#3ddc97; --warn:#f5a524; --err:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);
+    font:14px/1.6 "Microsoft YaHei UI","Segoe UI",system-ui,sans-serif}
+  .wrap{display:grid;grid-template-columns:230px 1fr 340px;height:100vh}
+  .col{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .col:last-child{border-right:none;border-left:1px solid var(--line)}
+  header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;
+    align-items:center;gap:10px;justify-content:space-between}
+  .brand{font-weight:700;letter-spacing:.5px}
+  .brand small{color:var(--dim);font-weight:400;margin-left:6px}
+  .pills{display:flex;gap:6px;flex-wrap:wrap}
+  .pill{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);
+    color:var(--dim);background:#11141a}
+  .pill.on{color:var(--ok);border-color:#1f4d3a}
+  .pill.warn{color:var(--warn);border-color:#4d3a1f}
+  .btn{background:#1c2129;color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:6px 12px;cursor:pointer;font-size:13px}
+  .btn:hover{border-color:var(--accent);color:#fff}
+  .btn.sm{padding:3px 9px;font-size:12px}
+  section{padding:12px 14px;overflow:auto;min-height:0}
+  .sec-title{font-size:12px;color:var(--dim);letter-spacing:.8px;margin:0 0 8px}
+  .sess{padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;
+    cursor:pointer;background:#12151a}
+  .sess.active{border-color:var(--accent);background:#141b24}
+  .sess .sid{font-family:Consolas,monospace;font-size:12px;color:var(--dim)}
+  .sess .st{float:right;font-size:11px;color:var(--dim)}
+  .chat{flex:1;display:flex;flex-direction:column;min-height:0}
+  #log{flex:1;overflow:auto;padding:16px}
+  .msg{max-width:78%;margin-bottom:12px;padding:9px 12px;border-radius:12px;
+    white-space:pre-wrap;word-break:break-word}
+  .msg.user{margin-left:auto;background:#1b2c40;border:1px solid #24405c}
+  .msg.agent{background:#171b21;border:1px solid var(--line)}
+  .msg.sys{background:transparent;border:1px dashed var(--line);color:var(--dim);font-size:12.5px;
+    max-width:100%}
+  .msg .who{font-size:11px;color:var(--dim);margin-bottom:4px}
+  .composer{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px}
+  textarea{flex:1;resize:none;height:52px;background:#12151a;color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;outline:none}
+  textarea:focus{border-color:var(--accent)}
+  #dyn{min-height:120px;border:1px dashed var(--line);border-radius:10px;padding:10px;
+    font-size:13px;color:var(--dim)}
+  #events{height:180px;overflow:auto;font:12px/1.5 Consolas,monospace;color:var(--dim)}
+  .ev{padding:2px 0;border-bottom:1px dotted #1d222a}
+  .ev b{color:var(--accent);font-weight:500}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  td{padding:3px 0;color:var(--dim)}
+  td b{color:var(--ink);font-weight:500}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 左：会话 -->
+  <div class="col">
+    <header>
+      <div class="brand">hclaw<small>桌面工作台</small></div>
+    </header>
+    <section style="flex:1">
+      <p class="sec-title">会话</p>
+      <div id="sessions"></div>
+      <button class="btn sm" id="newSession" style="width:100%;margin-top:6px">+ 新建会话</button>
+      <p class="sec-title" style="margin-top:18px">运行态</p>
+      <table id="statTable"></table>
+    </section>
+  </div>
+
+  <!-- 中：对话 -->
+  <div class="col chat">
+    <header>
+      <div class="pills">
+        <span class="pill on" id="pillRuntime">runtime</span>
+        <span class="pill" id="pillSession">未选会话</span>
+        <span class="pill" id="pillBind">本机模式</span>
+      </div>
+      <div class="pills">
+        <button class="btn sm" id="btnPause">暂停</button>
+        <button class="btn sm" id="btnTerminate">终止</button>
+        <button class="btn sm" id="btnSnap">快照</button>
+      </div>
+    </header>
+    <div id="log"></div>
+    <div class="composer">
+      <textarea id="input" placeholder="说事。支持 /skill 名称、/lua 代码、!sessionid! 终止协议"></textarea>
+      <button class="btn" id="send">发送</button>
+    </div>
+  </div>
+
+  <!-- 右：动态面板 + 事件 -->
+  <div class="col">
+    <header><div class="brand" style="font-size:13px">动态面板</div>
+      <button class="btn sm" id="btnUiReset">还原</button></header>
+    <section>
+      <div id="dyn">Agent 运行时可通过 ui.patch 改写这块区域。临时生效，重启即还原；持久化走插件 ui.html。</div>
+    </section>
+    <header style="border-top:1px solid var(--line)">
+      <div class="brand" style="font-size:13px">事件流</div>
+      <span class="pill" id="sseState">SSE</span>
+    </header>
+    <section style="height:34vh">
+      <div id="events"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const TOKEN = "{{TOKEN}}";
+const api = (p, opt={}) => fetch(p, {...opt, headers:{"Content-Type":"application/json","X-HCLaw-Token":TOKEN}})
+  .then(r => r.json());
+
+let current = null;
+
+function pill(el, text, cls=""){ el.textContent = text; el.className = "pill " + cls; }
+
+function addMsg(role, text){
+  const log = document.getElementById("log");
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  const who = {user:"我", agent:"agent", sys:"系统"}[role] || role;
+  d.innerHTML = `<div class="who">${who}</div>`;
+  const body = document.createElement("div");
+  body.textContent = text; d.appendChild(body);
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+
+async function refresh(){
+  const s = await api("/api/state");
+  pill(document.getElementById("pillRuntime"),
+       "runtime:" + s.runtime, "on");
+  pill(document.getElementById("pillBind"),
+       s.bind.allow_lan ? "局域网模式" : "本机模式",
+       s.bind.allow_lan ? "warn" : "");
+  const box = document.getElementById("sessions");
+  box.innerHTML = "";
+  (s.sessions || []).forEach(x => {
+    const el = document.createElement("div");
+    el.className = "sess" + (x.id === current ? " active" : "");
+    el.innerHTML = `<span class="st">${x.state}</span><div class="sid">${x.id}</div>
+      <div style="font-size:12px;color:#8b94a3">${x.persona} · 轮次 ${x.turn}</div>`;
+    el.onclick = () => { current = x.id; refresh();
+      pill(document.getElementById("pillSession"), x.id + " · " + x.state, "on"); };
+    box.appendChild(el);
+  });
+  const t = document.getElementById("statTable");
+  t.innerHTML = `
+    <tr><td>记忆条目</td><td><b>${s.memory ? s.memory.count : 0}</b></td></tr>
+    <tr><td>技能</td><td><b>${s.skills}</b></td></tr>
+    <tr><td>熔断次数</td><td><b>${s.breaker_trips}</b></td></tr>
+    <tr><td>消息投递</td><td><b>${s.broker.published}</b></td></tr>
+    <tr><td>去重丢弃</td><td><b>${s.broker.deduped}</b></td></tr>
+    <tr><td>运行时长</td><td><b>${s.uptime_s}s</b></td></tr>`;
+  document.getElementById("dyn").innerHTML =
+    (s.ui.ephemeral.html || "Agent 运行时可通过 ui.patch 改写这块区域。");
+  (s.ui.overlays || []).forEach(o => {
+    const d = document.createElement("div");
+    d.innerHTML = `<div class="sec-title" style="margin-top:10px">插件 · ${o.name}</div>` + o.html;
+    document.getElementById("dyn").appendChild(d);
+  });
+}
+
+async function newSession(){
+  const r = await api("/api/session", {method:"POST", body:"{}"});
+  if(r.ok){ current = r.session.id; await refresh();
+    addMsg("sys", `会话已创建：${r.session.id}`); }
+}
+
+async function send(){
+  const ta = document.getElementById("input");
+  const text = ta.value.trim();
+  if(!text) return;
+  if(!current){ addMsg("sys", "先建一个会话"); return; }
+  ta.value = "";
+  addMsg("user", text);
+  const r = await api("/api/chat", {method:"POST",
+    body: JSON.stringify({session: current, text})});
+  if(!r.ok){ addMsg("sys", "失败：" + r.error); return; }
+  (r.replies || []).forEach(m => {
+    const role = m.role === "agent" ? "agent" : (m.kind === "error" ? "sys" : "sys");
+    addMsg(role, m.content);
+  });
+  if(r.blocked) addMsg("sys", "本轮被拦截：" + r.blocked);
+  refresh();
+}
+
+async function action(a){
+  if(!current){ addMsg("sys", "先选一个会话"); return; }
+  const r = await api("/api/session/action", {method:"POST",
+    body: JSON.stringify({session: current, action: a})});
+  addMsg("sys", r.ok ? `已${a}：${current}` : "失败：" + r.error);
+  refresh();
+}
+
+document.getElementById("send").onclick = send;
+document.getElementById("newSession").onclick = newSession;
+document.getElementById("btnPause").onclick = () => action("pause");
+document.getElementById("btnTerminate").onclick = () => action("terminate");
+document.getElementById("btnSnap").onclick = async () => {
+  const r = await api("/api/snapshot", {method:"POST", body:"{}"});
+  addMsg("sys", r.ok ? `快照已生成：${r.snapshot.tag}` : "失败：" + r.error);
+};
+document.getElementById("btnUiReset").onclick = async () => {
+  await api("/api/ui/reset", {method:"POST", body:"{}"}); refresh();
+};
+document.getElementById("input").addEventListener("keydown", e => {
+  if(e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
+});
+
+// SSE
+let es;
+function connect(){
+  es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
+  es.onopen = () => pill(document.getElementById("sseState"), "SSE 已连接", "on");
+  es.onerror = () => pill(document.getElementById("sseState"), "SSE 断开", "warn");
+  const keep = ["turn.begin","turn.end","session.created","session.terminated",
+                "circuit.open","policy.denied","runtime.error","quota.exceeded","agent.spawned"];
+  keep.forEach(k => es.addEventListener(k, ev => {
+    const d = JSON.parse(ev.data);
+    const box = document.getElementById("events");
+    const line = document.createElement("div");
+    line.className = "ev";
+    line.innerHTML = `<b>${d.type}</b> ${d.session_id || ""}`;
+    box.appendChild(line);
+    if(box.children.length > 200) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+    if(d.type === "ui.patch"){ document.getElementById("dyn").innerHTML = d.html; }
+    if(d.type === "ui.reset"){ refresh(); }
+  }));
+}
+
+refresh();
+connect();
+setInterval(refresh, 8000);
+</script>
+</body>
+</html>

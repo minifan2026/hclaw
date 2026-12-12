@@ -1,0 +1,8 @@
+# 核心零依赖；下列均为可选增强，缺失时自动走内置降级路径
+# lupa       → 原生 Lua 扩展内核（python -m hclaw lua 可用）
+# pywebview  → Edge WebView2 原生窗口（缺失则回落系统浏览器）
+# pyinstaller→ 打包 EXE
+
+# lupa>=2.0
+# pywebview>=5.0
+# pyinstaller>=6.0

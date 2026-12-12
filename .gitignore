@@ -1,0 +1,18 @@
+# 运行产物
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# 本地运行数据（绝不入库：里面有记忆、token、快照）
+.hclaw/
+hclaw-data/
+*.hclaw.zip
+
+# 编辑器
+.vscode/
+.idea/
+*.swp

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hclaw"
+version = "0.1.0"
+description = "Windows 优先、中文原生的本地化桌面智能体工作台"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "hclaw contributors" }]
+keywords = ["agent", "desktop", "windows", "lua", "memory", "multi-agent"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: Microsoft :: Windows",
+  "Natural Language :: Chinese (Simplified)",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# 可选增强：缺失时全部走内置降级路径，核心功能不受影响
+lua = ["lupa>=2.0"]
+gui = ["pywebview>=5.0"]
+dev = ["pyinstaller>=6.0"]
+
+[project.scripts]
+hclaw = "hclaw.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/minifan2026/hclaw"
+
+[tool.setuptools]
+packages = [
+  "hclaw", "hclaw.infra", "hclaw.core", "hclaw.ext",
+  "hclaw.ui", "hclaw.persona", "hclaw.protocol",
+]
+
+[tool.setuptools.package-data]
+"hclaw.ui" = ["assets/*.html", "assets/*.css", "assets/*.js"]
+"hclaw.persona" = ["builtin/*.persona"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"

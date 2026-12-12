@@ -1,0 +1,14 @@
+{
+  "id": "example-ui",
+  "name": "示例界面插件",
+  "version": "0.1.0",
+  "description": "演示插件如何持久化改写控制台右侧面板，并暴露一个 Lua 脚本入口",
+  "author": "hclaw",
+  "entry": "main.lua",
+  "ui": "ui.html",
+  "enabled": false,
+  "permissions": [
+    "fs.read:*",
+    "ui.patch"
+  ]
+}
