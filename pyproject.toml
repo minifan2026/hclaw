@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hclaw"
-version = "0.1.0"
+version = "0.1.1"
 description = "Windows 优先、中文原生的本地化桌面智能体工作台"
 readme = "README.md"
 requires-python = ">=3.10"

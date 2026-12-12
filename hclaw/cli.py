@@ -89,19 +89,18 @@ def cmd_serve(args: argparse.Namespace) -> int:
     cfg.network.validate()
 
     app = build(cfg)
-    url = app.serve(block=not args.headless, open_ui=not args.headless)
-    _out(f"控制台：{url}?token={cfg.network.token}")
     if cfg.network.host not in ("127.0.0.1", "localhost"):
         _out("⚠ 当前处于局域网/外网暴露模式，请确认防火墙与 token 未外泄。")
     try:
-        if args.headless:
-            import time
-            while True:
-                time.sleep(1)
+        url = app.serve(block=True, open_ui=not args.headless)
+    except OSError as exc:
+        _out(f"启动失败：{exc}")
+        return 2
     except KeyboardInterrupt:
-        pass
+        return 0
     finally:
         app.shutdown()
+    _out(f"控制台：{url}?token={cfg.network.token}")
     return 0
 
 

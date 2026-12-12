@@ -1,12 +1,14 @@
 # hclaw
 
+<img src="hclaw/ui/assets/logo-256.png" width="76" align="right" />
+
 **Windows 优先、中文原生的本地化桌面智能体工作台。**
 
 默认不出网、全中文、可回滚养成。核心零第三方依赖，缺增强组件时自动降级而不是崩掉。
 
 ![五层架构](docs/architecture.png)
 
-## 现在能跑什么（v0.1.0 · seed）
+## 现在能跑什么（v0.1.1）
 
 不是设计稿，是可运行内核：
 
@@ -28,12 +30,13 @@
 
 ## 下载与签名
 
-到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw-0.1.0-win64.exe`（单文件，9.8 MB，双击默认 `serve`）：
+到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw-0.1.1-win64.exe`（单文件，11.3 MB）。
+**双击就直接进控制台**（无参数默认 `serve`），控制台窗口会打印带 token 的完整入口；关窗口或点界面右上角「退出服务」即退出。
 
 ```powershell
-.\hclaw-0.1.0-win64.exe doctor                                  # 含 Ollama 探活
-.\hclaw-0.1.0-win64.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
-.\hclaw-0.1.0-win64.exe serve --runtime ollama --model qwen2.5:7b-instruct
+.\hclaw-0.1.1-win64.exe doctor                                  # 含 Ollama 探活
+.\hclaw-0.1.1-win64.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
+.\hclaw-0.1.1-win64.exe serve --runtime ollama --model qwen2.5:7b-instruct
 ```
 
 EXE 用与 TeacherBox 相同的代码签名证书（`CN=minifan, O=minifan`，自签）：

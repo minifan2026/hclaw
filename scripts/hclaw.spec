@@ -8,7 +8,8 @@
 import os
 from pathlib import Path
 
-ROOT = Path(os.getcwd())
+# 仓库根：以 spec 文件所在目录的上级为准，不依赖调用时的工作目录
+ROOT = Path(globals().get("SPECPATH") or os.getcwd()).parent
 
 datas = [
     (str(ROOT / "hclaw" / "ui" / "assets"), "hclaw/ui/assets"),
@@ -59,5 +60,5 @@ exe = EXE(
     upx=False,
     console=True,
     disable_windowed_traceback=False,
-    icon=None,
+    icon=str(ROOT / "hclaw" / "ui" / "assets" / "hclaw.ico"),
 )

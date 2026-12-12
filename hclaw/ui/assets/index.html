@@ -4,6 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>hclaw 控制台</title>
+<link rel="icon" href="/assets/hclaw.ico" />
 <style>
   :root{
     --bg:#0e1013; --panel:#15181d; --line:#242a32; --ink:#e6e9ee;
@@ -63,7 +64,7 @@
   <!-- 左：会话 -->
   <div class="col">
     <header>
-      <div class="brand">hclaw<small>桌面工作台</small></div>
+      <div class="brand"><img src="/assets/logo-256.png" alt="" style="width:22px;height:22px;border-radius:6px;vertical-align:-6px;margin-right:8px">hclaw<small>桌面工作台</small></div>
     </header>
     <section style="flex:1">
       <p class="sec-title">会话</p>
@@ -98,7 +99,10 @@
   <!-- 右：动态面板 + 事件 -->
   <div class="col">
     <header><div class="brand" style="font-size:13px">动态面板</div>
-      <button class="btn sm" id="btnUiReset">还原</button></header>
+      <div class="pills">
+        <button class="btn sm" id="btnUiReset">还原</button>
+        <button class="btn sm" id="btnQuit">退出服务</button>
+      </div></header>
     <section>
       <div id="dyn">Agent 运行时可通过 ui.patch 改写这块区域。临时生效，重启即还原；持久化走插件 ui.html。</div>
     </section>
@@ -209,6 +213,11 @@ document.getElementById("btnSnap").onclick = async () => {
 };
 document.getElementById("btnUiReset").onclick = async () => {
   await api("/api/ui/reset", {method:"POST", body:"{}"}); refresh();
+};
+document.getElementById("btnQuit").onclick = async () => {
+  if(!confirm("关闭 hclaw 服务？关闭后需要重新启动程序。")) return;
+  try { await api("/api/shutdown", {method:"POST", body:"{}"}); } catch(e) {}
+  addMsg("sys", "服务正在退出，可以直接关闭这个页面。");
 };
 document.getElementById("input").addEventListener("keydown", e => {
   if(e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();

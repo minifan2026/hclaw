@@ -101,9 +101,13 @@ class Config:
         if path and Path(path).exists():
             raw = json.loads(Path(path).read_text(encoding="utf-8"))
             cfg = cls.from_dict(raw)
-        # 技能库位置：优先配置显式指定，其次当前目录 skills/，最后数据目录
+        # 技能库位置：优先配置显式指定，其次当前目录 skills/，再包内 skills/（打包后），最后数据目录
         if cfg.skills_dir is None:
-            for cand in (Path(cfg.workspace_dir) / "skills", cfg.data_dir / "skills"):
+            from .paths import resource_path
+
+            for cand in (Path(cfg.workspace_dir) / "skills",
+                         resource_path("skills"),
+                         cfg.data_dir / "skills"):
                 if cand.exists():
                     cfg.skills_dir = cand
                     break

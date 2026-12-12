@@ -93,6 +93,7 @@ class HclawApp:
         self.plugins.checkpoint = self.checkpoint
 
         self.console: Optional[ConsoleServer] = None
+        self._stop = threading.Event()
         self._ui_patch_hook_enabled = True
 
     # ------------------------------------------------------------------
@@ -170,7 +171,10 @@ class HclawApp:
         self.console = ConsoleServer(self.orch, self.config, plugins=self.plugins,
                                      checkpoint=self.checkpoint, memory=self.memory)
         self.console.loop = self._loop
+        self.console.on_shutdown = self.request_stop
         url = self.console.start()
+        log.info("控制台入口：%s/?token=%s", url, self.config.network.token)
+        log.info("关闭方式：Ctrl+C，或控制台右上角「退出服务」")
 
         greeting = self.persona.greeting or "我在。"
         log.info("%s（runtime=%s, lua=%s, 技能=%d）", greeting,
@@ -179,9 +183,22 @@ class HclawApp:
 
         if open_ui:
             from .ui.webview import launch
-            mode = launch(url, block=block)
-            log.info("界面载体：%s", mode)
+            mode = launch(url, block=False, on_close=self.request_stop)
+            log.info("界面载体：%s；如窗口未自动打开，请手动访问 %s", mode, url)
+
+        if block:
+            # 关键：进程必须守着 HTTP 服务。
+            # 之前这里是"开浏览器就返回"，进程退出后浏览器必然 ERR_CONNECTION_REFUSED。
+            try:
+                while not self._stop.wait(0.5):
+                    pass
+            except KeyboardInterrupt:
+                log.info("收到 Ctrl+C，准备退出")
         return url
+
+    def request_stop(self) -> None:
+        """请求退出（控制台 /api/shutdown、窗口关闭、Ctrl+C 共用）。"""
+        self._stop.set()
 
     def shutdown(self) -> None:
         if self.console:

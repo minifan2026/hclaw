@@ -85,6 +85,7 @@ class ConsoleServer:
         self.thread: Optional[threading.Thread] = None
         self.loop: Any = None
         self.started_at = time.time()
+        self.on_shutdown: Any = None
         orchestrator.sinks.append(self._fanout)
 
     # ---------------- 事件扇出 ----------------
@@ -370,6 +371,12 @@ class ConsoleServer:
                         return
                     snap = server.checkpoint.snapshot(state=server.orch.state_snapshot())
                     self._json({"ok": True, "snapshot": snap.to_dict()})
+                    return
+
+                if path == "/api/shutdown":
+                    self._json({"ok": True, "note": "服务将在 1 秒内退出"})
+                    if server.on_shutdown:
+                        threading.Timer(1.0, server.on_shutdown).start()
                     return
 
                 self._error("未知接口", 404)
