@@ -62,7 +62,11 @@ class Config:
     skills_dir: Optional[Path] = None
     network: NetworkConfig = field(default_factory=NetworkConfig)
     quota: QuotaConfig = field(default_factory=QuotaConfig)
-    runtime: str = "local"            # local | hermes
+    runtime: str = "local"            # local | ollama | hermes
+    llm_model: str = "qwen2.5:7b-instruct"
+    llm_base_url: str = "http://127.0.0.1:11434"
+    llm_timeout_s: float = 120.0
+    llm_temperature: float = 0.7
     lua_enabled: bool = True
     voice_enabled: bool = False
     log_level: str = "INFO"

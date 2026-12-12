@@ -12,6 +12,11 @@ venv/
 hclaw-data/
 *.hclaw.zip
 
+# 签名私钥绝不入库（公共证书 certs/*.cer 可以提交）
+certs/*.pfx
+certs/*.p12
+*.snk
+
 # 编辑器
 .vscode/
 .idea/

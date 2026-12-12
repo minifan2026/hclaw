@@ -65,8 +65,7 @@ class HclawApp:
         self.plugins.scan()
 
         # ---- 核心层 ----
-        runtime = get_runtime(self.config.runtime, lua=self.lua, persona=self.persona.name) \
-            if self.config.runtime == "hermes" else LocalEchoRuntime(lua=self.lua, persona=self.persona.name)
+        runtime = self._build_runtime()
         self.orch = Orchestrator(config=self.config, runtime=runtime, lua=self.lua, memory=self.memory)
         self.orch.policies[self.persona.id] = Policy.from_persona(
             self.persona.id, self.persona.permissions,
@@ -99,6 +98,34 @@ class HclawApp:
     # ------------------------------------------------------------------
     # 事件钩子
     # ------------------------------------------------------------------
+    def _build_runtime(self):
+        cfg = self.config
+        if cfg.runtime == "ollama":
+            rt = get_runtime(
+                "ollama",
+                model=cfg.llm_model,
+                base_url=cfg.llm_base_url,
+                system_prompt=self.persona.system_prompt,
+                timeout_s=cfg.llm_timeout_s,
+                temperature=cfg.llm_temperature,
+            )
+            if not rt.available():
+                log.warning("Ollama 不可达（%s），降级为内置 Local 后端", cfg.llm_base_url)
+                return LocalEchoRuntime(lua=self.lua, persona=self.persona.name)
+            if not rt.has_model():
+                log.warning("Ollama 未找到模型 %s（现有：%s），降级为内置 Local 后端",
+                            cfg.llm_model, "、".join(rt.models()) or "无")
+                return LocalEchoRuntime(lua=self.lua, persona=self.persona.name)
+            log.info("Runtime：Ollama / %s @ %s", cfg.llm_model, cfg.llm_base_url)
+            return rt
+        if cfg.runtime == "hermes":
+            rt = get_runtime("hermes")
+            if rt.available():
+                log.info("Runtime：Hermes 外部进程")
+                return rt
+            log.warning("Hermes 后端不可用（未找到命令 / HCLAW_HERMES_CMD），降级 Local")
+        return LocalEchoRuntime(lua=self.lua, persona=self.persona.name)
+
     def _on_beat(self, ev: Any) -> None:
         if getattr(ev, "kind", "") == "timeout":
             log.warning("会话心跳超时：%s（空闲 %.1fs）", ev.session_id, ev.idle_s)

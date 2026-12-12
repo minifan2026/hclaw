@@ -13,6 +13,7 @@
 | 能力 | 状态 | 入口 |
 | --- | --- | --- |
 | 五层内核 + 统一消息协议 | 可运行 | `python -m hclaw serve` |
+| **本机 Ollama 模型后端** | 可运行（已实测 qwen2.5:7b-instruct） | `hclaw ask "问题" -v` |
 | 会话状态机 / 心跳探测 | 可运行 | `idle → running → paused → terminated` |
 | 私有终止协议 `!sessionid!` | 可运行 | 对话里直接发 |
 | 熔断四闸（环路/深度/配额/错误风暴） | 可运行 + 单测 | `python -m hclaw demo` |
@@ -23,8 +24,21 @@
 | Lua 扩展 + 插件系统 | 有 lupa 即用 | `python -m hclaw lua "return hclaw.version"` |
 | Hermes Runtime 适配 | 适配器就绪 | `runtime: "hermes"` + `HCLAW_HERMES_CMD` |
 
-**还没做**：真实 LLM 后端接入（当前用确定性 `LocalEchoRuntime` 兜底）、
-TTS/ASR 模型自带、打包产物签名。这几项在路线图里。
+**还没做**：TTS/ASR 自带权重、子 Agent 真并发执行器、模型后端以外的工具回路。
+
+## 下载与签名
+
+到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw.exe`（单文件，9.8 MB，双击默认 `serve`）：
+
+```powershell
+.\hclaw.exe doctor                                  # 含 Ollama 探活
+.\hclaw.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
+.\hclaw.exe serve --runtime ollama --model qwen2.5:7b-instruct
+```
+
+EXE 用与 TeacherBox 相同的代码签名证书（`CN=minifan, O=minifan`，自签）：
+`scripts\sign.ps1` 签名、`scripts\install-cert.bat` + `certs\minifan.cer` 导入信任。
+**pfx 私钥不入库**，`.gitignore` 已屏蔽 `certs/*.pfx`。
 
 ## 快速开始
 
@@ -32,10 +46,11 @@ TTS/ASR 模型自带、打包产物签名。这几项在路线图里。
 git clone https://github.com/minifan2026/hclaw.git
 cd hclaw
 
-python -m hclaw doctor        # 环境自检
+python -m hclaw doctor        # 环境自检（Python / 数据目录 / Ollama / Lua）
+python -m hclaw ask "你好" -v  # 走完整调度链路问本机模型
 python -m hclaw demo          # 离线跑一遍调度/熔断/终止协议
 python -m hclaw serve         # 起控制台（默认 127.0.0.1:8787，打印带 token 的地址）
-python -m unittest discover -s tests   # 34 项回归
+python -m unittest discover -s tests   # 39 项回归
 ```
 
 可选增强（装不上不影响主流程）：
@@ -62,11 +77,14 @@ hclaw/
 ├── plugins/          # 插件示例（持久化 UI 覆盖）
 ├── scripts/          # PyInstaller 打包（含无 AVX 老机型选项）
 ├── docs/             # 架构规格书 + 示意图
+├── certs/            # 公共证书 minifan.cer（私钥 pfx 被 gitignore）
 ├── tests/            # 标准库 unittest，无 pytest 依赖
 └── third_party/      # 上游隔离区与许可登记
 ```
 
 ## 关键机制（细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)）
+
+**模型后端可插拔**：`local`（零依赖确定性兜底）/ `ollama`（本机模型，零 Key 全离线）/ `hermes`（外部进程）。切换只改配置，调度层不动；Ollama 不可达或模型缺失时自动降级并在日志里说清楚。
 
 **调度不失控**：一条消息要过四道闸——会话合法性 → 终止协议 → 权限 glob 白名单 → 熔断（环路/深度/子 Agent 配额/错误风暴）。任何一步失败都返回可读中文错误事件，绝不静默吞掉。
 
@@ -88,7 +106,7 @@ hclaw/
 
 ## 路线图
 
-- **M0（当前）** 内核骨架 + 控制台 + 记忆 + 快照，34 项回归
-- **M1** 接入真实模型 Runtime（OpenAI 兼容 / 本地 Ollama），Skill 全文注入与工具回路
-- **M2** 子 Agent 真并发 + 通信降噪可视化，Lua 插件市场式安装
-- **M3** 打包 EXE 直发、TTS/ASR 自带、养成面板（人格/记忆/技能可视化编辑）
+- **M0（当前）** 内核骨架 + 控制台 + 记忆 + 快照 + **Ollama 接入** + EXE 打包签名，39 项回归
+- **M1** OpenAI 兼容后端、Skill 全文注入与工具回路（模型自主选技能、看结果再继续）
+- **M2** 子 Agent 真并发 + 通信降噪可视化，Lua 插件安装器
+- **M3** TTS/ASR 自带、养成面板（人格/记忆/技能可视化编辑）、自动更新

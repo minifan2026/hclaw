@@ -31,10 +31,11 @@ from urllib.parse import parse_qs, urlparse
 
 from ..config import Config
 from ..core.orchestrator import Orchestrator
+from ..paths import resource_path
 from ..protocol.messages import Envelope, Kind, Message, Role
 
 log = logging.getLogger("hclaw.ui")
-ASSETS = Path(__file__).parent / "assets"
+ASSETS = resource_path("hclaw", "ui", "assets")
 
 
 class RuntimeUI:

@@ -151,9 +151,25 @@ class RuntimeAdapter(Protocol):
 | 后端 | 适用 | 说明 |
 | --- | --- | --- |
 | `LocalEchoRuntime` | 离线、CI、老机型、无模型 | 确定性应答；识别 `/lua`、`/skill`、`ping` |
+| `OllamaRuntime` | 本机模型（默认后端） | `POST /api/chat`（stream=false），零 API Key 全离线 |
 | `HermesCliRuntime` | 接 Hermes 工作流 | stdio 行协议，一行一个 JSON |
 
-Hermes 帧格式（stdio）：
+### 7.1 Ollama 后端规格
+
+| 项 | 默认 | 说明 |
+| --- | --- | --- |
+| `llm_base_url` | `http://127.0.0.1:11434` | 探活走 `GET /api/tags`（3s 超时） |
+| `llm_model` | `qwen2.5:7b-instruct` | 模型缺失时**降级到 Local 并写日志**，不静默 |
+| `llm_timeout_s` | 120 | 推理超时上限 |
+| `llm_temperature` | 0.7 | 透传给 `options.temperature` |
+| 上下文 | 每会话 4 轮 | Runtime 自持滚动窗口，调度层保持无状态 |
+| 取消 | 标记短路 | Ollama 无单请求取消接口，终止后该会话后续请求直接返回终止提示 |
+
+请求体：`{model, messages[], stream:false, options:{temperature}}`；
+响应取 `message.content`，并把 `eval_count / total_duration` 回填到 `Reply.data` 供 UI 展示耗时。
+HTTP 404（模型不存在）→ `RuntimeError`，由调度层转 `runtime_error`。
+
+### 7.2 Hermes 帧格式
 
 ```
 → {"id": "env_x", "session": "s_x", "role": "user", "content": "…", "meta": {…}}
@@ -315,7 +331,7 @@ SSE 事件类型：`session.created`、`session.paused`、`session.terminated`�
 
 | 里程碑 | 内容 | 验收标准 |
 | --- | --- | --- |
-| M0（已完成） | 内核骨架、控制台、记忆、快照、Lua API、插件示例 | `unittest` 34 项全绿；`demo` 可见熔断与终止协议 |
+| M0（已完成） | 内核骨架、控制台、记忆、快照、Lua API、插件示例、Ollama 后端、EXE 打包签名 | `unittest` 39 项全绿；`demo` 可见熔断与终止协议；EXE 实测推理 |
 | M1 | 真实模型 Runtime（OpenAI 兼容 / Ollama）、Skill 全文注入、工具回路 | 单轮工具调用闭环；技能命中率可量化 |
 | M2 | 子 Agent 真并发、通信降噪可视化、插件安装器 | 20 并发下无丢失、无重复投递；事件面板可回放 |
 | M3 | EXE 直发、TTS/ASR 自带、养成面板 | 双击即用；快照迁移后行为一致 |
@@ -324,8 +340,23 @@ SSE 事件类型：`session.created`、`session.paused`、`session.terminated`�
 
 ## 16. 已知限制（明写，避免误解）
 
-1. `LocalEchoRuntime` 不是模型，只保证链路正确，不产生智能。
+1. `LocalEchoRuntime` 不是模型，只保证链路正确；默认后端是 `ollama`，Local 仅作降级路径。
 2. 记忆向量是特征哈希，不是 embedding 模型；语义召回有上限，接真 embedding 只需替换 `_embed()`。
 3. Lua 是**进程内**解释器，超时靠线程放弃而非强制中断，恶意脚本仍可能短暂占用 CPU。
 4. 子 Agent 默认一次性派生，尚无真并发执行器（M2）。
 5. Windows 控制台需 UTF-8（`apply_utf8_console()` 已处理），旧版 cmd 直连可能仍显示乱码。
+6. Ollama 后端是**同步阻塞调用**（`asyncio.to_thread`），并发请求多时显存/内存会排队；本地单机场景不构成问题，多用户场景需排队器（M1）。
+7. 签名为自签证书，未导入信任的机器仍显示"未知发布者"；这不是 OV/EV 证书。
+
+---
+
+## 17. 打包、签名与发布
+
+| 环节 | 实现 | 约束 |
+| --- | --- | --- |
+| 打包 | `scripts/hclaw.spec` + `PyInstaller`，单文件 | 入口 `scripts/entry.py`（绝对导入，无参数默认 `serve`） |
+| 资源 | `datas` 显式打包 `ui/assets`、`persona/builtin`、`skills`、`plugins` | 运行时经 `hclaw/paths.py` 解析 `_MEIPASS` |
+| 瘦身 | `excludes` 排除 numpy/pandas/scipy/torch/PIL/tkinter | 避免无 AVX 机型 Illegal Instruction |
+| 签名 | `scripts/sign.ps1`，证书 `CN=minifan, O=minifan`（与 TeacherBox 同一张） | 优先 signtool，缺失时用 `Set-AuthenticodeSignature`；SHA-256 + 时间戳 |
+| 信任 | `certs/minifan.cer` + `scripts/install-cert.bat`（Root + TrustedPublisher） | 私钥 pfx 永不入库，`.gitignore` 屏蔽 |
+| 发布 | `gh release create v0.1.0`，资产 `hclaw.exe / minifan.cer / 安装证书.bat / SHA256SUMS.txt` | 资产哈希随版本更新 |

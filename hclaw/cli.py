@@ -54,6 +54,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     mem = QwenPawMemory(cfg.memory_path)
     add("记忆库", True, f"{len(mem.items)} 条")
 
+    from .core.runtime_adapter import OllamaRuntime
+    probe = OllamaRuntime(model=cfg.llm_model, base_url=cfg.llm_base_url)
+    if probe.available():
+        names = probe.models()
+        add("Ollama", probe.has_model(), f"已连接 {cfg.llm_base_url}；模型：{'、'.join(names) or '无'}")
+    else:
+        add("Ollama", False, f"连不上 {cfg.llm_base_url}（ollama serve 未启动？）")
+
     width = max(len(r[0]) for r in rows) + 2
     for name, status, detail in rows:
         _out(f"{name.ljust(width)} [{status}] {detail}")
@@ -72,6 +80,12 @@ def cmd_serve(args: argparse.Namespace) -> int:
         cfg.network.allow_lan = True
     if args.persona:
         cfg.persona = args.persona
+    if getattr(args, "runtime", None):
+        cfg.runtime = args.runtime
+    if getattr(args, "model", None):
+        cfg.llm_model = args.model
+    if getattr(args, "ollama", None):
+        cfg.llm_base_url = args.ollama
     cfg.network.validate()
 
     app = build(cfg)
@@ -123,6 +137,40 @@ def cmd_demo(args: argparse.Namespace) -> int:
     asyncio.run(play())
     _out("\n运行态：" + json.dumps(orch.state_snapshot(), ensure_ascii=False)[:220] + "…")
     return 0
+
+
+def cmd_ask(args: argparse.Namespace) -> int:
+    """一次性提问：走完整调度链路，用来验证模型后端是否真的通。"""
+    from .core.orchestrator import Orchestrator
+    from .core.runtime_adapter import OllamaRuntime, get_runtime
+    from .persona.dsl import load_builtin
+
+    cfg = Config.load()
+    cfg.runtime = args.runtime or "ollama"
+    cfg.llm_model = args.model or cfg.llm_model
+    persona = load_builtin(cfg.persona)
+
+    if cfg.runtime == "ollama":
+        rt = OllamaRuntime(model=cfg.llm_model, base_url=cfg.llm_base_url,
+                           system_prompt=persona.system_prompt,
+                           timeout_s=cfg.llm_timeout_s, temperature=cfg.llm_temperature)
+        if not rt.available():
+            _out(f"Ollama 不可达：{cfg.llm_base_url}（先运行 ollama serve）")
+            return 2
+        if not rt.has_model():
+            _out(f"模型 {cfg.llm_model} 不存在，现有：{'、'.join(rt.models())}")
+            return 2
+    else:
+        rt = get_runtime(cfg.runtime, lua=None, persona=persona.name)
+
+    orch = Orchestrator(config=cfg, runtime=rt)
+    sess = orch.create_session(persona.id)
+    env = Envelope(session_id=sess.id, message=Message(role=Role.USER, content=args.text))
+    r = asyncio.run(orch.dispatch(env))
+    _out(r.text())
+    if args.verbose:
+        _out(f"[runtime={rt.name} model={cfg.llm_model} {r.elapsed_ms}ms blocked={r.blocked}]")
+    return 0 if not r.blocked else 1
 
 
 def cmd_snapshot(args: argparse.Namespace) -> int:
@@ -220,7 +268,17 @@ def build_parser() -> argparse.ArgumentParser:
     sv.add_argument("--allow-lan", action="store_true")
     sv.add_argument("--persona", default=None)
     sv.add_argument("--headless", action="store_true", help="只起 HTTP，不弹窗口")
+    sv.add_argument("--runtime", default=None, choices=["local", "ollama", "hermes"])
+    sv.add_argument("--model", default=None, help="Ollama 模型名，如 qwen2.5:7b-instruct")
+    sv.add_argument("--ollama", default=None, help="Ollama 地址，默认 http://127.0.0.1:11434")
     sv.set_defaults(func=cmd_serve)
+
+    ak = sub.add_parser("ask", help="一次性提问，验证模型后端")
+    ak.add_argument("text")
+    ak.add_argument("--runtime", default=None, choices=["local", "ollama", "hermes"])
+    ak.add_argument("--model", default=None)
+    ak.add_argument("-v", "--verbose", action="store_true")
+    ak.set_defaults(func=cmd_ask)
 
     sub.add_parser("demo", help="离线演示调度与熔断").set_defaults(func=cmd_demo)
 

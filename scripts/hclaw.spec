@@ -32,7 +32,7 @@ excludes = [
 ]
 
 a = Analysis(
-    ["hclaw/__main__.py"],
+    [str(ROOT / "scripts" / "entry.py")],
     pathex=[str(ROOT)],
     binaries=[],
     datas=datas,

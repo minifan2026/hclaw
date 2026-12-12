@@ -5,6 +5,7 @@ from .registry import AgentRegistry, SkillRegistry, Skill  # noqa: F401
 from .runtime_adapter import (  # noqa: F401
     RuntimeAdapter,
     LocalEchoRuntime,
+    OllamaRuntime,
     HermesCliRuntime,
     get_runtime,
 )

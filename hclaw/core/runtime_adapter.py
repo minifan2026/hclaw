@@ -20,6 +20,8 @@ import json
 import os
 import shutil
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Optional, Protocol, runtime_checkable
@@ -177,7 +179,122 @@ class HermesCliRuntime:
 
 
 # --------------------------------------------------------------------------
+# 本地大模型后端（Ollama）
+# --------------------------------------------------------------------------
+class OllamaRuntime:
+    """接本机 Ollama：零 API Key、全离线、模型可换。
+
+    协议：POST /api/chat（stream=false），GET /api/tags 探活。
+    上下文策略：Runtime 自己维护每会话滚动窗口（默认 8 条），
+    调度层保持无状态；窗口超长先丢最早的一问一答。
+    """
+
+    name = "ollama"
+
+    def __init__(
+        self,
+        model: str = "qwen2.5:7b-instruct",
+        base_url: str = "http://127.0.0.1:11434",
+        system_prompt: str = "",
+        timeout_s: float = 120.0,
+        temperature: float = 0.7,
+        history_turns: int = 4,
+    ) -> None:
+        self.model = model
+        self.base_url = base_url.rstrip("/")
+        self.system_prompt = system_prompt or "你是 hclaw 的桌面助手，用简体中文回答，结论先行。"
+        self.timeout_s = max(10.0, float(timeout_s))
+        self.temperature = temperature
+        self.history_turns = max(0, int(history_turns))
+        self._history: Dict[str, list] = {}
+        self.cancelled: set = set()
+
+    # ---------------- 探活 ----------------
+    def _get(self, path: str, timeout: float = 5.0) -> Dict[str, Any]:
+        req = urllib.request.Request(self.base_url + path, method="GET")
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace"))
+
+    def available(self) -> bool:
+        try:
+            self._get("/api/tags", timeout=3.0)
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    def models(self) -> list:
+        try:
+            return [m.get("name", "") for m in self._get("/api/tags").get("models", [])]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def has_model(self) -> bool:
+        names = self.models()
+        return any(self.model == n or self.model in n for n in names)
+
+    # ---------------- 推理 ----------------
+    def _post_chat(self, messages: list) -> Dict[str, Any]:
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "stream": False,
+            "options": {"temperature": self.temperature},
+        }
+        req = urllib.request.Request(
+            self.base_url + "/api/chat",
+            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                return json.loads(resp.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:200]
+            raise RuntimeError(f"Ollama 返回 {exc.code}：{detail}") from exc
+        except urllib.error.URLError as exc:
+            raise RuntimeError(
+                f"连不上 Ollama（{self.base_url}）：{exc.reason}。"
+                "请确认 ollama serve 已运行，或 ollama pull 该模型。"
+            ) from exc
+        except TimeoutError as exc:
+            raise RuntimeError(f"Ollama 推理超时（>{self.timeout_s:.0f}s），可换更小模型。") from exc
+
+    async def think(self, env: Envelope) -> Reply:
+        if env.session_id in self.cancelled:
+            return Reply(content="本轮对话已按终止协议停止。")
+
+        hist = self._history.setdefault(env.session_id, [])
+        messages = [{"role": "system", "content": self.system_prompt}]
+        messages += hist[-(self.history_turns * 2):] if self.history_turns else []
+        messages.append({"role": "user", "content": env.message.content})
+
+        raw = await asyncio.to_thread(self._post_chat, messages)
+        content = str((raw.get("message") or {}).get("content", "")).strip()
+        usage = {
+            "model": raw.get("model", self.model),
+            "eval_count": raw.get("eval_count"),
+            "total_duration_ms": round((raw.get("total_duration") or 0) / 1e6, 1),
+        }
+
+        if self.history_turns:
+            hist.append({"role": "user", "content": env.message.content})
+            hist.append({"role": "assistant", "content": content})
+            del hist[: max(0, len(hist) - self.history_turns * 2)]
+
+        return Reply(content=content or "（模型返回空内容）", data=usage)
+
+    async def cancel(self, session_id: str) -> None:
+        """Ollama 无单请求取消接口；标记后该会话后续请求直接短路。"""
+        self.cancelled.add(session_id)
+        self._history.pop(session_id, None)
+
+
+# --------------------------------------------------------------------------
 def get_runtime(kind: str = "local", **kwargs: Any) -> RuntimeAdapter:
     if kind == "hermes":
         return HermesCliRuntime(**kwargs)
+    if kind == "ollama":
+        return OllamaRuntime(**kwargs)
     return LocalEchoRuntime(**kwargs)
+

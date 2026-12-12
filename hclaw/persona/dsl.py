@@ -243,14 +243,18 @@ class Persona:
         return cls.from_dict(raw, fallback_id=p.stem)
 
 
+def _builtin_dir() -> Path:
+    from ..paths import resource_path
+
+    return resource_path("hclaw", "persona", "builtin")
+
+
 def load_builtin(persona_id: str = "alo") -> Persona:
-    here = Path(__file__).parent / "builtin"
-    p = here / f"{persona_id}.persona"
+    p = _builtin_dir() / f"{persona_id}.persona"
     if not p.exists():
         return Persona(id="alo", name="阿罗", description="hclaw 默认人格")
     return Persona.load(p)
 
 
 def list_builtin() -> List[str]:
-    here = Path(__file__).parent / "builtin"
-    return sorted(p.stem for p in here.glob("*.persona"))
+    return sorted(p.stem for p in _builtin_dir().glob("*.persona"))
