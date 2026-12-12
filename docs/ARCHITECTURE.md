@@ -139,6 +139,24 @@ POST /api/agents/spawn {parent, task, role}
 
 `GET /api/agents` 是唯一读口：`agents[]`（id/label/persona/parent/state/status/task/result/turn/children/age_s）+ `quota`。前端据此画层级与配额条，不再猜状态。
 
+### 5.4 Agent 循环（有工具的单轮多步）
+
+单步问答只是兜底；后端支持 `complete(messages)` 时走循环（`loop_capable=True`，目前是 Ollama）：
+
+```
+step1  think  → 模型只输出一个 JSON：{"thought","tool","args"}
+step2  解析   → tool ∈ spawn | memory_write | final
+step3  执行   → spawn：真派生并 await 子 Agent；memory_write：写长期记忆
+step4  观察   → 结果回灌成一条 user 消息，进入下一轮
+       终止条件：final / 达到 max_agent_steps / 配额拒绝
+```
+
+- 每一步都发 `agent.step`（`phase` 取 `tool/observe/final/error`），对话页渲染成「执行轨迹」卡，可折叠；落会话历史 `dir=trace`，刷新后仍在。
+- 模型把换行直接写进 JSON 字符串导致 `json.loads` 失败时，`_salvage_answer()` 把正文抠出来，绝不把原始 JSON 甩给用户。
+- 单轮最多派生 2 个子 Agent，累计受 `max_subagents_per_session` 限制；被拒会把失败原因回灌给模型，让它改走直接回答。
+- `/spawn 角色 | 任务` 是显式入口：不赌模型判断，直接派生再汇总。
+- 子 Agent 拿的是独立单次调用（角色 + 任务 + 明确"直接交结果"），不递归开循环，避免深度爆炸。
+
 ---
 
 ## 6. 权限模型

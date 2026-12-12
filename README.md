@@ -8,7 +8,7 @@
 
 ![五层架构](docs/architecture.png)
 
-## 现在能跑什么（v0.2.0）
+## 现在能跑什么（v0.2.1）
 
 不是设计稿，是可运行内核：
 
@@ -19,7 +19,8 @@
 | 会话状态机 / 心跳探测 | 可运行 | `idle → running → paused → terminated` |
 | 私有终止协议 `!sessionid!` | 可运行 | 对话里直接发 |
 | 熔断四闸（环路/深度/配额/错误风暴） | 可运行 + 单测 | `python -m hclaw demo` |
-| **多 Agent 编排：子 Agent 真实执行并回写父会话** | 可运行 + 单测 | 控制台「Agent」页 |
+| **Agent 循环：think → 调工具 → 观察 → 再决策** | 可运行 + 单测 | 对话页「执行轨迹」卡 |
+| **多 Agent 编排：子 Agent 真实执行并回写父会话** | 可运行 + 单测 | 控制台「Agent」页 / /spawn 角色 \| 任务 |
 | **记忆后端三种可切（语义 / 关键词 / 关闭）** | 可运行 + 单测 | 控制台「记忆」「设置」 |
 | **控制台设置页（暗/亮/跟随系统、模型、配额）** | 可运行 | 控制台「设置」 |
 | 检查点快照 / 校验 / 回滚 / 迁移 | 可运行 + 单测 | `python -m hclaw snapshot` |
@@ -28,7 +29,9 @@
 | Lua 扩展 + 插件系统 | 有 lupa 即用 | `python -m hclaw lua "return hclaw.version"` |
 | Hermes Runtime 适配 | 适配器就绪 | `runtime: "hermes"` + `HCLAW_HERMES_CMD` |
 
-**还没做**：TTS/ASR 自带权重、Agent 的长期常驻调度（现在是派发—执行—回写，不做跨小时驻留）。
+**还没做**：TTS/ASR 自带权重、Agent 的长期常驻调度（现在是派发—执行—回写，不做跨小时驻留）、会话历史落盘（重启后会话与历史不保留，长期记忆保留）。
+
+**后端默认 auto**：启动时探活 Ollama，能用就不降级；探不到会落到本地回显，此时界面顶部有明确提示，回复里也会写「本地回显模式」，不会假装在思考。
 
 ### 界面
 
@@ -42,13 +45,13 @@
 
 ## 下载与签名
 
-到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw-0.2.0-win64.exe`。
+到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw-0.2.1-win64.exe`。
 **双击就直接进控制台**（无参数默认 `serve`），控制台窗口会打印带 token 的完整入口；关窗口或点设置页「退出服务」即退出。
 
 ```powershell
-.\hclaw-0.2.0-win64.exe doctor                                  # 含 Ollama 探活
-.\hclaw-0.2.0-win64.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
-.\hclaw-0.2.0-win64.exe serve --runtime ollama --model qwen2.5:7b-instruct
+.\hclaw-0.2.1-win64.exe doctor                                  # 含 Ollama 探活
+.\hclaw-0.2.1-win64.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
+.\hclaw-0.2.1-win64.exe serve --runtime ollama --model qwen2.5:7b-instruct
 ```
 
 EXE 用与 TeacherBox 相同的代码签名证书（`CN=minifan, O=minifan`，自签）：
@@ -125,3 +128,5 @@ hclaw/
 - **M1** OpenAI 兼容后端、Skill 全文注入与工具回路（模型自主选技能、看结果再继续）
 - **M2** 子 Agent 真并发 + 通信降噪可视化，Lua 插件安装器
 - **M3** TTS/ASR 自带、养成面板（人格/记忆/技能可视化编辑）、自动更新
+
+

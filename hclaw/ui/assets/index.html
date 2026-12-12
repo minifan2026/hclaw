@@ -143,22 +143,53 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .sess-chip .st{font-family:var(--mono);color:var(--dim)}
 .sess-chip.active{border-color:var(--accent);color:var(--accent)}
 .log{flex:1;overflow-y:auto;min-height:0}
+.warn{
+  flex:none;display:flex;align-items:center;gap:8px;margin:0 auto;max-width:840px;width:calc(100% - 40px);
+  padding:7px 12px;border:1px solid var(--line);border-left:2px solid #c08a3e;border-radius:8px;
+  background:var(--panel2);color:var(--ink2);font-size:11.5px;line-height:1.5;
+}
+.warn b{color:#c08a3e}
+.warn a{color:var(--accent)}
+.warn code{font-family:var(--mono);font-size:11px}
 .log-inner{max-width:840px;margin:0 auto;padding:26px 24px 10px;display:flex;flex-direction:column;gap:18px}
-.msg{display:flex;gap:11px;align-items:flex-start}
+.msg{display:flex;gap:11px;align-items:flex-start;width:100%}
 .msg .av{
   width:26px;height:26px;border-radius:8px;flex:none;display:grid;place-items:center;
   font-size:11px;font-weight:600;background:var(--panel2);color:var(--ink2);border:1px solid var(--line);
 }
+.msg .body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
 .msg.user{flex-direction:row-reverse}
+.msg.user .body{align-items:flex-end}
 .msg.user .bubble{
   background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
-  padding:10px 14px;max-width:70%;white-space:pre-wrap;
+  padding:10px 14px;max-width:min(72%,560px);
 }
-.msg.agent .bubble{padding:2px 0;max-width:88%;white-space:pre-wrap}
-.msg .bubble{color:var(--ink);overflow-wrap:anywhere}
+.msg.agent .bubble{padding:1px 0;max-width:100%}
+.msg .bubble{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;width:fit-content;max-width:100%;line-height:1.65}
+.msg .who{font-size:11px;color:var(--dim);font-family:var(--mono)}
 .msg.sys{justify-content:center}
-.msg.sys .bubble{color:var(--dim);font-size:12px;background:transparent;padding:0}
-.msg .meta{font-size:10.5px;color:var(--dim);margin-top:5px;font-family:var(--mono)}
+.msg.sys .bubble{color:var(--dim);font-size:12px;background:transparent;padding:0;white-space:pre-wrap}
+.msg .meta{font-size:10.5px;color:var(--dim);font-family:var(--mono)}
+/* 执行轨迹卡：Agent 循环的每一步都摆出来，不用猜它干了什么 */
+.trace{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:12px;overflow:hidden}
+.trace .thead{display:flex;align-items:center;gap:8px;padding:8px 11px;cursor:pointer;color:var(--ink2)}
+.trace .thead .dot{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:none}
+.trace .thead .dot.run{animation:pulse 1.2s infinite}
+.trace .thead .t{font-weight:600;font-size:11.5px}
+.trace .thead .spacer{flex:1}
+.trace .thead .cnt{color:var(--dim);font-family:var(--mono);font-size:10.5px}
+.trace .tbody{display:flex;flex-direction:column;gap:1px;padding:0 11px 9px}
+.trace .tstep{display:flex;gap:8px;padding:5px 0;border-top:1px dashed var(--line)}
+.trace .tstep .idx{font-family:var(--mono);color:var(--dim);flex:none;width:14px}
+.trace .tstep .kind{flex:none;font-size:10.5px;padding:1px 6px;border-radius:5px;border:1px solid var(--line);color:var(--ink2);height:fit-content}
+.trace .tstep .kind.tool{color:var(--accent);border-color:var(--accent)}
+.trace .tstep .kind.observe{color:var(--ink2)}
+.trace .tstep .kind.final{color:#4a8f5f;border-color:#4a8f5f}
+.trace .tstep .kind.error{color:var(--err);border-color:var(--err)}
+.trace .tstep .txt{flex:1;min-width:0;color:var(--ink2);line-height:1.5}
+.trace .tstep .txt b{display:block;color:var(--ink);font-size:11.5px;margin-bottom:2px}
+.trace .tstep .txt .d{color:var(--dim);white-space:pre-wrap;overflow-wrap:break-word}
+.trace.collapsed .tbody{display:none}
 .composer{flex:none;padding:12px 20px 18px;border-top:1px solid var(--line);background:var(--bg)}
 .composer-in{max-width:840px;margin:0 auto}
 .composer-box{
@@ -319,6 +350,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
     <section class="view active" id="view-chat">
       <div class="chat">
         <div class="chatbar" id="sessionBar"></div>
+        <div class="warn" id="modelWarn" style="display:none"></div>
         <div class="log" id="log"><div class="log-inner" id="logInner"></div></div>
         <div class="composer">
           <div class="composer-in">
@@ -447,6 +479,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
               <div class="k">后端</div>
               <div class="v" style="display:flex;gap:10px;align-items:center">
                 <select id="setRuntime" style="max-width:220px">
+                  <option value="auto">自动（优先 Ollama）</option>
                   <option value="ollama">Ollama（本机）</option>
                   <option value="local">Local（零依赖回退）</option>
                   <option value="hermes">Hermes（外部进程）</option>
@@ -606,6 +639,8 @@ function toast(msg){
   clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 2200);
 }
 function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+/* 内置人格 id 是 alo，界面上统一叫 hclaw，别让人看见内部代号 */
+const NAME = p => (p === "alo" || !p) ? "hclaw" : p;
 
 /* 轻量 Markdown：只处理最常出现的几种，先转义再上标签，避免 XSS */
 function md(src){
@@ -656,10 +691,15 @@ function setView(v){
 async function refreshState(){
   const s = await api("/api/state");
   state.sessions = (s.sessions || []).filter(x => !(x.meta && x.meta.parent));
-  $("railRuntime").textContent = s.runtime;
-  $("badgeAgents").textContent = (s.sessions || []).length;
-  $("badgeTurns").textContent = (state.current && (s.sessions || []).find(x=>x.id===state.current)?.turn || 0) + " 轮";
   $("pillModel").textContent = (state.settings && state.settings.llm_model) || s.runtime;
+  $("railRuntime").textContent = s.runtime;
+  const warn = $("modelWarn");
+  if(s.runtime === "local"){
+    warn.style.display = "flex";
+    warn.innerHTML = `<b>未接模型</b> 当前是本地回显，不会真的思考。去 <a href="#settings" onclick="setView('settings');return false">设置</a> 把后端切到 Ollama，或先启动 <code>ollama serve</code>。`;
+  } else {
+    warn.style.display = "none";
+  }
   renderSessionBar();
   renderAgentSelect();
   $("kvBox").innerHTML = `
@@ -683,7 +723,7 @@ function renderSessionBar(){
   state.sessions.forEach(x => {
     const el = document.createElement("button");
     el.className = "sess-chip" + (x.id === state.current ? " active" : "");
-    el.innerHTML = `<span class="st">${x.state}</span>${esc(x.meta && x.meta.label ? x.meta.label : x.persona)}`;
+    el.innerHTML = `<span class="st">${x.state}</span>${esc((x.meta && x.meta.label ? x.meta.label : NAME(x.persona)))} <span class="st">${esc(x.id.slice(-4))}</span>`;
     el.onclick = () => selectSession(x.id);
     bar.appendChild(el);
   });
@@ -722,6 +762,7 @@ async function loadHistory(){
   (h.history || []).forEach(r => {
     if(r.dir === "in") addMsg("user", r.content);
     else if(r.dir === "child") addMsg("agent", r.content, "子 Agent · " + (r.from || ""));
+    else if(r.dir === "trace") addTraceCard(r.steps || []);
     else addMsg("agent", r.content);
   });
   scrollLog();
@@ -731,18 +772,78 @@ function addMsg(role, text, meta){
   const inner = $("logInner");
   const d = document.createElement("div");
   d.className = "msg " + role;
+  const time = new Date().toLocaleTimeString("zh-CN", {hour:"2-digit", minute:"2-digit"});
   if(role === "sys"){
-    d.innerHTML = `<div class="bubble">${esc(text)}</div>`;
+    d.innerHTML = `<div class="body" style="align-items:center"><div class="bubble">${esc(text)}</div></div>`;
   } else if(role === "user"){
-    d.innerHTML = `<div class="av">我</div><div><div class="bubble">${esc(text)}</div>
-      ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>`;
+    d.innerHTML = `<div class="av">我</div>
+      <div class="body"><div class="bubble">${esc(text)}</div>
+      <div class="meta">${esc(time)}${meta ? " · " + esc(meta) : ""}</div></div>`;
   } else {
     d.innerHTML = `<div class="av ai"><img src="/assets/logo-256.png" alt="" /></div>
-      <div class="body"><div class="bubble md">${md(text)}</div>
-      ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>`;
+      <div class="body"><div class="who">hclaw${meta ? " · " + esc(meta) : ""} · ${esc(time)}</div>
+      <div class="bubble md">${md(text)}</div></div>`;
   }
   inner.appendChild(d);
   scrollLog();
+  return d;
+}
+
+/* ---------- 执行轨迹 ---------- */
+function openTrace(){
+  const inner = $("logInner");
+  const d = document.createElement("div");
+  d.className = "msg agent";
+  d.innerHTML = `<div class="av ai"><img src="/assets/logo-256.png" alt="" /></div>
+    <div class="body"><div class="trace" id="curTrace">
+      <div class="thead"><span class="dot run"></span><span class="t">Agent 循环执行中</span>
+        <span class="spacer"></span><span class="cnt">0 步</span></div>
+      <div class="tbody"></div>
+    </div></div>`;
+  inner.appendChild(d);
+  scrollLog();
+  const trace = d.querySelector("#curTrace");
+  trace.querySelector(".thead").onclick = () => trace.classList.toggle("collapsed");
+  return trace;
+}
+function traceStep(trace, row){
+  if(!trace) return;
+  const body = trace.querySelector(".tbody");
+  const kind = row.phase || row.kind || "tool";
+  const label = {tool:"调用工具", observe:"观察", final:"收尾", error:"异常"}[kind] || kind;
+  const el = document.createElement("div");
+  el.className = "tstep";
+  el.innerHTML = `<div class="idx">${body.children.length + 1}</div>
+    <div class="kind ${esc(kind)}">${esc(label)}</div>
+    <div class="txt"><b>${esc(row.title || "")}</b><div class="d">${esc((row.detail || "").slice(0, 600))}</div></div>`;
+  body.appendChild(el);
+  trace.querySelector(".cnt").textContent = body.children.length + " 步";
+  scrollLog();
+}
+function closeTrace(trace, ok){
+  if(!trace) return;
+  const dot = trace.querySelector(".dot"); dot.classList.remove("run");
+  if(!ok) dot.style.background = "var(--err)";
+  trace.querySelector(".t").textContent = ok ? "本轮执行轨迹" : "本轮中断";
+  trace.classList.add("collapsed");
+}
+function addTraceCard(steps){
+  if(!steps || !steps.length) return;
+  // 只有"直接答完"一步的轮次不值得占一块，看不见就不算噪音
+  if(steps.length === 1 && (steps[0].phase || "") === "final") return;
+  const inner = $("logInner");
+  const d = document.createElement("div");
+  d.className = "msg agent";
+  const hasTool = steps.some(s => (s.phase || "") === "tool");
+  d.innerHTML = `<div class="av ai"><img src="/assets/logo-256.png" alt="" /></div>
+    <div class="body"><div class="trace${hasTool ? "" : " collapsed"}">
+      <div class="thead"><span class="dot"></span><span class="t">本轮执行轨迹</span>
+        <span class="spacer"></span><span class="cnt">${steps.length} 步</span></div>
+      <div class="tbody"></div></div></div>`;
+  inner.appendChild(d);
+  const trace = d.querySelector(".trace");
+  trace.querySelector(".thead").onclick = () => trace.classList.toggle("collapsed");
+  steps.forEach(s => traceStep(trace, s));
 }
 function scrollLog(){ const l = $("log"); l.scrollTop = l.scrollHeight; }
 
@@ -753,16 +854,38 @@ async function newSession(){
 
 async function send(){
   const ta = $("input"); const text = ta.value.trim(); if(!text) return;
+  if(state.busy){ toast("上一轮还在跑"); return; }
   if(!state.current){ await newSession(); }
   ta.value = "";
   addMsg("user", text);
-  const r = await api("/api/chat", {method:"POST", body:JSON.stringify({session: state.current, text})});
-  if(!r.ok){ addMsg("sys", "失败：" + r.error); return; }
-  (r.replies || []).forEach(m => {
-    addMsg(m.role === "agent" ? "agent" : "sys", m.content);
-  });
-  if(r.blocked) addMsg("sys", "本轮被拦截：" + r.blocked);
-  refreshState();
+  state.busy = true;
+  const trace = openTrace();
+  state.trace = trace;
+  try{
+    const r = await api("/api/chat", {method:"POST", body:JSON.stringify({session: state.current, text})});
+    if(!r.ok){ addMsg("sys", "失败：" + r.error); closeTrace(trace, false); return; }
+    // 若 SSE 没来（断线/静态模式），用返回的步骤补齐
+    if(r.steps && r.steps.length && !trace.querySelector(".tbody").children.length){
+      r.steps.forEach(s => traceStep(trace, s));
+    }
+    // 纯"一步到位"的轮次没有必要留轨迹卡
+    const rows = trace.querySelector(".tbody").children;
+    if(rows.length <= 1 && !(r.spawned || []).length){
+      trace.closest(".msg").remove();
+      state.trace = null;
+    } else {
+      closeTrace(trace, !r.blocked);
+    }
+    (r.replies || []).forEach(m => {
+      addMsg(m.role === "agent" ? "agent" : "sys", m.content,
+             (r.elapsed_ms != null && m.role === "agent") ? `${r.elapsed_ms}ms` : "");
+    });
+    if(r.blocked) addMsg("sys", "本轮被拦截：" + r.blocked);
+    refreshState();
+  } finally {
+    state.busy = false;
+    state.trace = null;
+  }
 }
 
 async function sessionAction(a){
@@ -808,7 +931,7 @@ async function loadAgents(){
       : `<span class="tag">${esc(a.state)}</span>`;
     d.innerHTML = `
       <div class="ac-head">
-        <div class="ac-name">${esc(a.label || a.persona)}</div>
+        <div class="ac-name">${esc(a.label || NAME(a.persona))}</div>
         <div class="ac-id">${esc(a.id)}</div>
         ${stateTag}
         <div class="spacer" style="flex:1"></div>
@@ -817,7 +940,7 @@ async function loadAgents(){
       </div>
       ${kids.map(k => `
         <div class="child">
-          <div class="t">${esc(k.persona)} · ${esc(k.task || k.label)}
+          <div class="t">${esc(NAME(k.persona))} · ${esc(k.task || k.label)}
             ${k.status === "running" ? `<span class="tag run"><span class="pulse"></span>执行中</span>` :
               k.status === "error" ? `<span class="tag err">失败</span>` : `<span class="tag ok">完成 ${k.elapsed_ms ? k.elapsed_ms + 'ms' : ''}</span>`}</div>
           ${k.result ? `<div class="r md">${md(k.result)}</div>` : ""}
@@ -963,7 +1086,7 @@ function connect(){
   if(es) es.close();  es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
   es.onopen = () => { $("pillSse").classList.add("on"); $("sseText").textContent = "已连接"; };
   es.onerror = () => { $("pillSse").classList.remove("on"); $("sseText").textContent = "重连中"; };
-  const keep = ["turn.begin","turn.end","agent.spawned","agent.result","agent.error",
+  const keep = ["turn.begin","turn.end","agent.step","agent.spawned","agent.result","agent.error",
                 "circuit.open","policy.denied","runtime.error","quota.exceeded",
                 "session.created","session.terminated","settings.updated","ui.patch","ui.reset"];
   keep.forEach(k => es.addEventListener(k, ev => {
@@ -977,6 +1100,9 @@ function connect(){
     if(box.children.length > 120) box.removeChild(box.lastChild);
     if(d.type === "ui.patch") $("dyn").innerHTML = d.html;
     if(d.type === "ui.reset") refreshState();
+    if(d.type === "agent.step" && state.trace && d.session_id === state.current){
+      traceStep(state.trace, d);
+    }
     if(d.type === "agent.spawned" || d.type === "agent.result" || d.type === "agent.error") loadAgents();
   }));
 }
@@ -1036,7 +1162,11 @@ window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").addEventL
   await loadSettings();
   await refreshState();
   if(!state.sessions.length){ await newSession(); }
-  else { await selectSession(state.sessions[0].id); }
+  else {
+    // 打开最近在用的那个会话，而不是最早那个空壳
+    const newest = [...state.sessions].sort((a,b) => (b.created_at || 0) - (a.created_at || 0))[0];
+    await selectSession((newest && newest.id) || state.sessions[0].id);
+  }
   await loadAgents();
   await loadMemory();
   if(!/[?&]nosse=1/.test(location.search)) connect();

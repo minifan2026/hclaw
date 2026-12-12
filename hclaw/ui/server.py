@@ -154,6 +154,8 @@ class ConsoleServer:
             "state": self.orch.sessions[session_id].state.value,
             "replies": [m.to_dict() for m in result.replies],
             "blocked": result.blocked,
+            "spawned": result.spawned,
+            "steps": result.steps,
             "elapsed_ms": result.elapsed_ms,
             "text": result.text(),
         }

@@ -93,10 +93,16 @@ class LocalEchoRuntime:
                 data={"skill": text[7:].strip(), "status": "queued"},
             )
 
-        head = text[:24]
+        head = text[:60]
         return Reply(
-            content=f"[{self.persona}] 收到：「{head}{'…' if len(text) > 24 else ''}」",
-            data={"persona": self.persona, "lang": "zh", "runtime": self.name},
+            content=(
+                "**本地回显模式** · 当前没有连上模型后端，这条回复由内核直接生成，"
+                "不具备智能。\n\n"
+                f"我收到了：{head}{'…' if len(text) > 60 else ''}\n\n"
+                "在「设置」里把后端切到 Ollama，或先 `ollama serve` 并拉一个模型，"
+                "之后就是真模型在答。"
+            ),
+            data={"persona": self.persona, "lang": "zh", "runtime": self.name, "echo": True},
         )
 
     def _run_lua(self, code: str) -> str:
@@ -190,6 +196,7 @@ class OllamaRuntime:
     """
 
     name = "ollama"
+    loop_capable = True   # 支持 Agent 循环的单步补全（complete()）
 
     def __init__(
         self,
@@ -260,6 +267,11 @@ class OllamaRuntime:
         except TimeoutError as exc:
             raise RuntimeError(f"Ollama 推理超时（>{self.timeout_s:.0f}s），可换更小模型。") from exc
 
+    async def complete(self, messages: list) -> str:
+        """单步补全：给 Agent 循环用（调用方自己拼 messages，不写 history）。"""
+        raw = await asyncio.to_thread(self._post_chat, messages)
+        return str((raw.get("message") or {}).get("content", "")).strip()
+
     async def think(self, env: Envelope) -> Reply:
         if env.session_id in self.cancelled:
             return Reply(content="本轮对话已按终止协议停止。")
@@ -283,6 +295,19 @@ class OllamaRuntime:
             del hist[: max(0, len(hist) - self.history_turns * 2)]
 
         return Reply(content=content or "（模型返回空内容）", data=usage)
+
+    def history_messages(self, session_id: str) -> list:
+        """给 Agent 循环取滚动上下文（只读副本）。"""
+        return [dict(m) for m in self._history.get(session_id, [])]
+
+    def remember_turn(self, session_id: str, user_text: str, answer: str) -> None:
+        """循环结束后由调度层回写一轮，保持多轮上下文。"""
+        if not self.history_turns:
+            return
+        hist = self._history.setdefault(session_id, [])
+        hist.append({"role": "user", "content": user_text})
+        hist.append({"role": "assistant", "content": answer})
+        del hist[: max(0, len(hist) - self.history_turns * 2)]
 
     async def cancel(self, session_id: str) -> None:
         """Ollama 无单请求取消接口；标记后该会话后续请求直接短路。"""

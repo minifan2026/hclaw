@@ -101,7 +101,7 @@ class HclawApp:
     # ------------------------------------------------------------------
     def _build_runtime(self):
         cfg = self.config
-        if cfg.runtime == "ollama":
+        if cfg.runtime in ("auto", "ollama"):
             rt = get_runtime(
                 "ollama",
                 model=cfg.llm_model,
@@ -111,7 +111,8 @@ class HclawApp:
                 temperature=cfg.llm_temperature,
             )
             if not rt.available():
-                log.warning("Ollama 不可达（%s），降级为内置 Local 后端", cfg.llm_base_url)
+                if cfg.runtime == "ollama":
+                    log.warning("Ollama 不可达（%s），降级为内置 Local 后端", cfg.llm_base_url)
                 return LocalEchoRuntime(lua=self.lua, persona=self.persona.name)
             if not rt.has_model():
                 log.warning("Ollama 未找到模型 %s（现有：%s），降级为内置 Local 后端",
@@ -164,7 +165,7 @@ class HclawApp:
             "memory_backends": ["qwenpaw", "simple", "off"],
             "runtime": cfg.runtime,
             "runtime_actual": self.orch.runtime.name,
-            "runtimes": ["local", "ollama", "hermes"],
+            "runtimes": ["auto", "local", "ollama", "hermes"],
             "llm_model": cfg.llm_model,
             "llm_base_url": cfg.llm_base_url,
             "llm_temperature": cfg.llm_temperature,

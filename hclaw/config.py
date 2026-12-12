@@ -53,6 +53,7 @@ class QuotaConfig:
     max_depth: int = 3
     max_turns_per_session: int = 60
     max_loop_repeats: int = 3
+    max_agent_steps: int = 4          # 单轮 Agent 循环最大步数（think→tool→observe）
     heartbeat_interval_s: float = 5.0
     heartbeat_timeout_s: float = 30.0
     mq_rate_limit_per_s: float = 40.0
@@ -66,7 +67,8 @@ class Config:
     skills_dir: Optional[Path] = None
     network: NetworkConfig = field(default_factory=NetworkConfig)
     quota: QuotaConfig = field(default_factory=QuotaConfig)
-    runtime: str = "local"            # local | ollama | hermes
+    runtime: str = "auto"             # auto | local | ollama | hermes
+    agent_loop: bool = True           # 有 complete() 的后端默认走 Agent 循环
     llm_model: str = "qwen2.5:7b-instruct"
     llm_base_url: str = "http://127.0.0.1:11434"
     llm_timeout_s: float = 120.0
