@@ -19,6 +19,7 @@ http.server + SSE + 手写路由，单文件可控。
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import queue
@@ -72,9 +73,11 @@ class RuntimeUI:
 
 class ConsoleServer:
     def __init__(self, orchestrator: Orchestrator, config: Config,
-                 plugins: Any = None, checkpoint: Any = None, memory: Any = None) -> None:
+                 plugins: Any = None, checkpoint: Any = None, memory: Any = None,
+                 app: Any = None) -> None:
         self.orch = orchestrator
         self.config = config
+        self.app = app
         self.plugins = plugins
         self.checkpoint = checkpoint
         self.memory = memory
@@ -268,7 +271,37 @@ class ConsoleServer:
                         self._json({"ok": False, "error": "记忆模块未接入"})
                         return
                     items = server.memory.recall(query, k) if query else []
-                    self._json({"ok": True, "items": [i.to_dict() for i in items]})
+                    self._json({"ok": True, "items": [i.to_dict() for i in items],
+                                "backend": getattr(server.memory, "kind", "qwenpaw")})
+                    return
+                if path == "/api/memory/list":
+                    if not server.memory:
+                        self._json({"ok": False, "error": "记忆模块未接入"})
+                        return
+                    limit = int((q.get("limit") or ["40"])[0])
+                    ns = (q.get("namespace") or [None])[0]
+                    self._json({"ok": True,
+                                "items": server.memory.items_page(limit, ns),
+                                "stats": server.memory.stats()})
+                    return
+                if path == "/api/settings":
+                    self._json({"ok": True, **(server.app.settings_payload() if server.app
+                                else {"settings": server.config.to_dict()})})
+                    return
+                if path == "/api/models":
+                    self._json(server.app.models() if server.app
+                               else {"ok": False, "error": "app 未注入"})
+                    return
+                if path == "/api/session/history":
+                    sid = (q.get("session") or [""])[0]
+                    sess = server.orch.sessions.get(sid)
+                    if not sess:
+                        self._json({"ok": False, "error": "会话不存在", "history": []}, 404)
+                        return
+                    self._json({"ok": True, "session": sess.to_dict(), "history": sess.history})
+                    return
+                if path == "/api/agents":
+                    self._json(server.orch.agents_payload())
                     return
                 if path == "/api/events":
                     self._sse()
@@ -345,6 +378,89 @@ class ConsoleServer:
                                     if sid in server.orch.sessions else {"id": sid, "state": "terminated"}})
                     except Exception as exc:  # noqa: BLE001
                         self._error(str(exc), 400)
+                    return
+
+                if path == "/api/settings":
+                    if not server.app:
+                        self._error("app 未注入，无法写设置", 503)
+                        return
+                    try:
+                        self._json(server.app.apply_settings(body))
+                    except Exception as exc:  # noqa: BLE001
+                        self._error(f"设置未生效：{exc}", 400)
+                    return
+
+                if path == "/api/agents":
+                    label = str(body.get("label") or "").strip()
+                    sess = server.orch.create_session(server.config.persona,
+                                                      {"source": "console", "label": label})
+                    self._json({"ok": True, "agent": sess.to_dict(), "id": sess.id})
+                    return
+
+                if path == "/api/agents/spawn":
+                    parent = str(body.get("parent") or "")
+                    task = str(body.get("task") or "")
+                    role = str(body.get("role") or "helper")
+                    if not parent or parent not in server.orch.sessions:
+                        self._error("父 Agent 不存在，请先在当前会话里派生", 404)
+                        return
+                    if not task.strip():
+                        self._error("任务描述为空")
+                        return
+                    loop = server.loop
+                    if loop is None:
+                        self._error("事件循环未就绪", 503)
+                        return
+                    try:
+                        fut = asyncio.run_coroutine_threadsafe(
+                            server.orch.spawn_agent(parent, task, role), loop)
+                        child_id = fut.result(timeout=15)
+                    except Exception as exc:  # noqa: BLE001
+                        self._error(f"派生失败：{exc}", 400)
+                        return
+                    self._json({"ok": True, "child": child_id,
+                                "agents": server.orch.agents_payload()})
+                    return
+
+                if path == "/api/agents/stop":
+                    agent = str(body.get("agent") or "")
+                    if agent not in server.orch.sessions:
+                        self._error("Agent 不存在", 404)
+                        return
+                    try:
+                        server.orch.terminate(agent, "user_stop")
+                        self._json({"ok": True, "agents": server.orch.agents_payload()})
+                    except Exception as exc:  # noqa: BLE001
+                        self._error(str(exc), 400)
+                    return
+
+                if path == "/api/memory":
+                    if not server.memory:
+                        self._error("记忆模块未接入", 503)
+                        return
+                    text = str(body.get("text") or "").strip()
+                    if not text:
+                        self._error("记忆内容为空")
+                        return
+                    try:
+                        item = server.memory.remember(
+                            text,
+                            namespace=str(body.get("namespace") or "default"),
+                            tags=list(body.get("tags") or []),
+                            importance=float(body.get("importance") or 0.5),
+                            source=str(body.get("source") or "user"),
+                        )
+                        self._json({"ok": True, "item": item.to_dict()})
+                    except Exception as exc:  # noqa: BLE001
+                        self._error(f"写入失败：{exc}", 400)
+                    return
+
+                if path == "/api/memory/delete":
+                    mid = str(body.get("id") or "")
+                    if not server.memory or not server.memory.forget(mid):
+                        self._error("条目不存在", 404)
+                        return
+                    self._json({"ok": True})
                     return
 
                 if path == "/api/ui/patch":

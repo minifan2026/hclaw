@@ -180,6 +180,12 @@ class QwenPawMemory:
     def search_text(self, query: str, k: int = 5) -> List[str]:
         return [i.text for i in self.recall(query, k)]
 
+    def items_page(self, limit: int = 50, namespace: Optional[str] = None) -> List[Dict[str, Any]]:
+        """按最近命中时间分页返回，供控制台记忆页展示。"""
+        pool = [i for i in self.items if namespace is None or i.namespace == namespace]
+        pool.sort(key=lambda i: -i.last_hit)
+        return [i.to_dict() for i in pool[:max(1, int(limit))]]
+
     # ---------------- 维护 ----------------
     def forget(self, memory_id: str) -> bool:
         for i, item in enumerate(self.items):

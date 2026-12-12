@@ -24,7 +24,7 @@ from .core.policy import Policy
 from .core.runtime_adapter import LocalEchoRuntime, get_runtime
 from .ext.lua_api import LuaHostAPI
 from .ext.lua_engine import LuaEngine, LuaUnavailable
-from .ext.memory import QwenPawMemory
+from .ext.memory_backends import MemoryService
 from .ext.plugins import PluginLoader
 from .ext.voice import VoiceEngine
 from .infra.checkpoint import CheckpointStore
@@ -44,7 +44,7 @@ class HclawApp:
         self._loop_thread: Optional[threading.Thread] = None
 
         # ---- 扩展层 ----
-        self.memory = QwenPawMemory(self.config.memory_path)
+        self.memory = MemoryService(self.config.memory_backend, self.config.memory_path)
         self.voice = VoiceEngine.auto(self.config.voice_enabled)
         self.lua: Any = None
         self.lua_api = LuaHostAPI(
@@ -150,6 +150,101 @@ class HclawApp:
         return "pending_dispatch"
 
     # ------------------------------------------------------------------
+    # 设置（控制台“设置”页的唯一写入口）
+    # ------------------------------------------------------------------
+    SETTING_KEYS = ("theme", "memory_backend", "runtime", "llm_model",
+                    "llm_base_url", "llm_temperature", "llm_timeout_s", "log_level")
+
+    def settings_payload(self) -> dict:
+        cfg = self.config
+        return {
+            "version": __version__,
+            "theme": cfg.theme,
+            "memory_backend": cfg.memory_backend,
+            "memory_backends": ["qwenpaw", "simple", "off"],
+            "runtime": cfg.runtime,
+            "runtime_actual": self.orch.runtime.name,
+            "runtimes": ["local", "ollama", "hermes"],
+            "llm_model": cfg.llm_model,
+            "llm_base_url": cfg.llm_base_url,
+            "llm_temperature": cfg.llm_temperature,
+            "llm_timeout_s": cfg.llm_timeout_s,
+            "persona": cfg.persona,
+            "quota": {
+                "max_subagents_per_session": cfg.quota.max_subagents_per_session,
+                "max_depth": cfg.quota.max_depth,
+                "max_turns_per_session": cfg.quota.max_turns_per_session,
+                "heartbeat_interval_s": cfg.quota.heartbeat_interval_s,
+                "heartbeat_timeout_s": cfg.quota.heartbeat_timeout_s,
+            },
+            "network": {"host": cfg.network.host, "port": cfg.network.port,
+                        "allow_lan": cfg.network.allow_lan, "token": cfg.network.token},
+            "paths": {"data": str(cfg.data_dir), "memory": str(cfg.memory_path),
+                      "workspace": str(cfg.workspace_dir)},
+        }
+
+    def apply_settings(self, patch: dict) -> dict:
+        """改配置 → 落盘 → 就地生效。返回 {applied, notes}。"""
+        cfg = self.config
+        applied = {}
+        notes = []
+
+        for key in self.SETTING_KEYS:
+            if key in patch and patch[key] is not None and patch[key] != "":
+                value = patch[key]
+                if key in ("llm_temperature", "llm_timeout_s"):
+                    value = float(value)
+                setattr(cfg, key, value)
+                applied[key] = value
+
+        if "quota" in patch and isinstance(patch["quota"], dict):
+            for k, v in patch["quota"].items():
+                if hasattr(cfg.quota, k) and v is not None:
+                    setattr(cfg.quota, k, int(v) if str(v).isdigit() else v)
+                    applied.setdefault("quota", {})[k] = getattr(cfg.quota, k)
+            q = cfg.quota
+            self.orch.quota = q
+            self.orch.breaker.max_children = q.max_subagents_per_session
+            self.orch.breaker.max_depth = q.max_depth
+            self.orch.breaker.max_loop = q.max_loop_repeats
+            self.heartbeat.interval = max(0.5, float(q.heartbeat_interval_s))
+            self.heartbeat.timeout = max(self.heartbeat.interval, float(q.heartbeat_timeout_s))
+
+        if any(k in applied for k in ("runtime", "llm_model", "llm_base_url",
+                                      "llm_temperature", "llm_timeout_s")):
+            old = self.orch.runtime.name
+            self.orch.runtime = self._build_runtime()
+            applied["runtime_actual"] = self.orch.runtime.name
+            if self.orch.runtime.name != cfg.runtime:
+                notes.append(f"请求后端 {cfg.runtime} 不可用，已回落 {self.orch.runtime.name}")
+            elif old != self.orch.runtime.name:
+                notes.append(f"后端已切换：{old} → {self.orch.runtime.name}")
+
+        if "memory_backend" in applied:
+            try:
+                self.memory.switch(applied["memory_backend"])
+                notes.append(f"记忆后端已切换：{applied['memory_backend']}")
+            except ValueError as exc:
+                notes.append(str(exc))
+
+        if "theme" in applied:
+            notes.append(f"主题：{applied['theme']}（界面即时应用）")
+
+        cfg.save()
+        self.orch._emit(self.persona.id, "settings.updated", applied=applied)
+        return {"ok": True, "applied": applied, "notes": notes,
+                "settings": self.settings_payload()}
+
+    def models(self) -> dict:
+        """模型清单：仅在 ollama 可达时给真实列表。"""
+        from .core.runtime_adapter import OllamaRuntime
+        rt = OllamaRuntime(model=self.config.llm_model, base_url=self.config.llm_base_url)
+        ok = rt.available()
+        names = rt.models() if ok else []
+        return {"ok": True, "reachable": ok, "base_url": self.config.llm_base_url,
+                "models": names, "current": self.config.llm_model}
+
+    # ------------------------------------------------------------------
     # 运行
     # ------------------------------------------------------------------
     def start_loop(self) -> asyncio.AbstractEventLoop:
@@ -169,7 +264,8 @@ class HclawApp:
     def serve(self, block: bool = True, open_ui: bool = True) -> str:
         self.start_loop()
         self.console = ConsoleServer(self.orch, self.config, plugins=self.plugins,
-                                     checkpoint=self.checkpoint, memory=self.memory)
+                                     checkpoint=self.checkpoint, memory=self.memory,
+                                     app=self)
         self.console.loop = self._loop
         self.console.on_shutdown = self.request_stop
         url = self.console.start()
@@ -208,7 +304,7 @@ class HclawApp:
                 await self.heartbeat.stop()
             asyncio.run_coroutine_threadsafe(stop(), self._loop)
             self._loop.call_soon_threadsafe(self._loop.stop)
-        log.info("hclaw 已退出，记忆条目 %d 条", len(self.memory.items))
+        log.info("hclaw 已退出，记忆条目 %d 条", self.memory.stats().get("count", 0))
 
 
 def build(config: Optional[Config] = None) -> HclawApp:

@@ -14,6 +14,10 @@ APP_NAME = "hclaw"
 
 
 def default_data_dir() -> Path:
+    """数据目录：HCLAW_HOME 优先（绿色便携 / 多实例隔离），否则 LOCALAPPDATA。"""
+    env = os.environ.get("HCLAW_HOME")
+    if env:
+        return Path(env)
     base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
     return base / "hclaw"
 
@@ -70,6 +74,8 @@ class Config:
     lua_enabled: bool = True
     voice_enabled: bool = False
     log_level: str = "INFO"
+    theme: str = "dark"               # dark | light | auto
+    memory_backend: str = "qwenpaw"   # qwenpaw | simple | off
 
     # ---------------- 路径 ----------------
     @property

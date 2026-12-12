@@ -9,7 +9,7 @@
     交互展示层  hclaw.ui
 """
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 __codename__ = "seed"
 
 VERSION = __version__

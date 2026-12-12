@@ -8,7 +8,7 @@
 
 ![五层架构](docs/architecture.png)
 
-## 现在能跑什么（v0.1.1）
+## 现在能跑什么（v0.2.0）
 
 不是设计稿，是可运行内核：
 
@@ -19,24 +19,36 @@
 | 会话状态机 / 心跳探测 | 可运行 | `idle → running → paused → terminated` |
 | 私有终止协议 `!sessionid!` | 可运行 | 对话里直接发 |
 | 熔断四闸（环路/深度/配额/错误风暴） | 可运行 + 单测 | `python -m hclaw demo` |
-| qwenpaw 语义记忆（本地实现） | 可运行 | `python -m hclaw memory stats` |
+| **多 Agent 编排：子 Agent 真实执行并回写父会话** | 可运行 + 单测 | 控制台「Agent」页 |
+| **记忆后端三种可切（语义 / 关键词 / 关闭）** | 可运行 + 单测 | 控制台「记忆」「设置」 |
+| **控制台设置页（暗/亮/跟随系统、模型、配额）** | 可运行 | 控制台「设置」 |
 | 检查点快照 / 校验 / 回滚 / 迁移 | 可运行 + 单测 | `python -m hclaw snapshot` |
 | Windows 控制台 + SSE 动态界面 | 可运行 | 浏览器 / WebView |
 | 人格 DSL（中文人设 + 权限声明） | 可运行 | `hclaw/persona/builtin/alo.persona` |
 | Lua 扩展 + 插件系统 | 有 lupa 即用 | `python -m hclaw lua "return hclaw.version"` |
 | Hermes Runtime 适配 | 适配器就绪 | `runtime: "hermes"` + `HCLAW_HERMES_CMD` |
 
-**还没做**：TTS/ASR 自带权重、子 Agent 真并发执行器、模型后端以外的工具回路。
+**还没做**：TTS/ASR 自带权重、Agent 的长期常驻调度（现在是派发—执行—回写，不做跨小时驻留）。
+
+### 界面
+
+![对话页（暗色）](docs/ui-chat.png)
+
+| Agent 编排 | 记忆 | 设置 |
+| --- | --- | --- |
+| ![Agent](docs/ui-agents.png) | ![记忆](docs/ui-memory.png) | ![设置](docs/ui-settings.png) |
+
+浅色主题：`docs/ui-light.png`。
 
 ## 下载与签名
 
-到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw-0.1.1-win64.exe`（单文件，11.3 MB）。
-**双击就直接进控制台**（无参数默认 `serve`），控制台窗口会打印带 token 的完整入口；关窗口或点界面右上角「退出服务」即退出。
+到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw-0.2.0-win64.exe`。
+**双击就直接进控制台**（无参数默认 `serve`），控制台窗口会打印带 token 的完整入口；关窗口或点设置页「退出服务」即退出。
 
 ```powershell
-.\hclaw-0.1.1-win64.exe doctor                                  # 含 Ollama 探活
-.\hclaw-0.1.1-win64.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
-.\hclaw-0.1.1-win64.exe serve --runtime ollama --model qwen2.5:7b-instruct
+.\hclaw-0.2.0-win64.exe doctor                                  # 含 Ollama 探活
+.\hclaw-0.2.0-win64.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
+.\hclaw-0.2.0-win64.exe serve --runtime ollama --model qwen2.5:7b-instruct
 ```
 
 EXE 用与 TeacherBox 相同的代码签名证书（`CN=minifan, O=minifan`，自签）：

@@ -75,6 +75,7 @@ class Orchestrator:
         self.spawned_total: Dict[str, int] = {}   # 每会话累计派生子 Agent 数（配额依据）
         self.sinks: List[Any] = []          # 供 UI/日志旁路消费事件（线程安全回调）
         self._lock = asyncio.Lock()
+        self._child_tasks: Dict[str, Any] = {}
 
     # ------------------------------------------------------------------
     # 会话生命周期
@@ -125,6 +126,107 @@ class Orchestrator:
             "skills": len(self.registry.skills.skills),
             "breaker_trips": len(self.breaker.audit),
             "lua": bool(self.lua),
+        }
+
+    # ------------------------------------------------------------------
+    # 多 Agent：显式派生子 Agent 并真实执行
+    # ------------------------------------------------------------------
+    async def spawn_agent(self, parent_id: str, task: str, role: str = "helper") -> str:
+        """派生一个子 Agent 并把任务真正跑掉。
+
+        与 dispatch 内部的 one-shot 派生不同：这里子 Agent 会留在名册里，
+        状态与结果对控制台可见，便于观察"谁在干什么、干完输出了什么"。
+        """
+        sess = self.get(parent_id)
+        task = (task or "").strip()
+        if not task:
+            raise SessionError("子 Agent 任务为空")
+        used = self.spawned_total.get(parent_id, 0)
+        if used >= self.quota.max_subagents_per_session:
+            raise SessionError(
+                f"子 Agent 已达会话配额 {self.quota.max_subagents_per_session}（已用 {used}）")
+
+        child = Session(
+            id=f"c_{uuid.uuid4().hex[:8]}",
+            persona=role or "helper",
+            meta={"parent": parent_id, "task": task, "status": "running", "created": time.time()},
+        )
+        self.sessions[child.id] = child
+        self.registry.register(AgentSpec(id=child.id, persona=child.persona,
+                                         runtime=self.runtime.name, parent=parent_id))
+        self.breaker.register_child(parent_id, +1)
+        sess.children.append(child.id)
+        if self.heartbeat:
+            self.heartbeat.register(child)
+        self.spawned_total[parent_id] = used + 1
+        child.start()
+        self._emit(parent_id, "agent.spawned", child=child.id, role=child.persona, task=task)
+
+        handle = asyncio.create_task(self._run_child(child, parent_id, task, role))
+        self._child_tasks[child.id] = handle
+        return child.id
+
+    async def _run_child(self, child: Session, parent_id: str, task: str, role: str) -> None:
+        t0 = time.perf_counter()
+        try:
+            env = Envelope(session_id=child.id,
+                           message=Message(role=Role.USER, kind=Kind.TEXT, content=task,
+                                           data={"role": role, "spawn": True}))
+            reply = await self.runtime.think(env)
+            result = reply.content
+            child.meta["status"] = "done"
+            child.meta["result"] = result
+            child.meta["elapsed_ms"] = f"{round((time.perf_counter() - t0) * 1000, 1)}"
+            self._emit(parent_id, "agent.result", child=child.id, result=result,
+                       elapsed_ms=round((time.perf_counter() - t0) * 1000, 1))
+            if parent_id in self.sessions:
+                self.sessions[parent_id].append(
+                    {"ts": time.time(), "dir": "child", "from": child.id, "content": result})
+        except Exception as exc:  # noqa: BLE001
+            child.meta["status"] = "error"
+            child.meta["result"] = f"执行失败：{exc}"
+            self._emit(parent_id, "agent.error", child=child.id, detail=str(exc))
+        finally:
+            self.breaker.register_child(parent_id, -1)
+            self._child_tasks.pop(child.id, None)
+            try:
+                if child.state is not SessionState.TERMINATED:
+                    child.idle()
+            except SessionError:
+                pass
+
+    def agents_payload(self) -> Dict[str, Any]:
+        """Agent 视图的唯一数据源：谁在跑、跑了多久、输出什么。"""
+        now = time.time()
+        rows: List[Dict[str, Any]] = []
+        for sid, sess in self.sessions.items():
+            parent = sess.meta.get("parent")
+            rows.append({
+                "id": sid,
+                "label": sess.meta.get("label") or sess.meta.get("title")
+                or (sess.persona if not sess.meta.get("parent") else (sess.meta.get("task") or "")[:28]) or sid,
+                "persona": sess.persona,
+                "parent": parent,
+                "state": sess.state.value,
+                "status": sess.meta.get("status") or sess.state.value,
+                "task": sess.meta.get("task", ""),
+                "result": sess.meta.get("result", ""),
+                "turn": sess.turn,
+                "children": list(sess.children),
+                "age_s": round(now - sess.created_at, 1),
+                "elapsed_ms": sess.meta.get("elapsed_ms"),
+            })
+        roots = [sid for sid, s in self.sessions.items() if not s.meta.get("parent")]
+        return {
+            "ok": True,
+            "agents": rows,
+            "roots": roots,
+            "quota": {
+                "max_subagents_per_session": self.quota.max_subagents_per_session,
+                "max_depth": self.quota.max_depth,
+                "spawned": dict(self.spawned_total),
+            },
+            "runtime": self.runtime.name,
         }
 
     # ------------------------------------------------------------------

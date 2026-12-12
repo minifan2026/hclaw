@@ -1,253 +1,1050 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>hclaw 控制台</title>
 <link rel="icon" href="/assets/hclaw.ico" />
 <style>
-  :root{
-    --bg:#0e1013; --panel:#15181d; --line:#242a32; --ink:#e6e9ee;
-    --dim:#8b94a3; --accent:#4ea1ff; --ok:#3ddc97; --warn:#f5a524; --err:#ff6b6b;
-  }
-  *{box-sizing:border-box}
-  html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);
-    font:14px/1.6 "Microsoft YaHei UI","Segoe UI",system-ui,sans-serif}
-  .wrap{display:grid;grid-template-columns:230px 1fr 340px;height:100vh}
-  .col{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-  .col:last-child{border-right:none;border-left:1px solid var(--line)}
-  header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;
-    align-items:center;gap:10px;justify-content:space-between}
-  .brand{font-weight:700;letter-spacing:.5px}
-  .brand small{color:var(--dim);font-weight:400;margin-left:6px}
-  .pills{display:flex;gap:6px;flex-wrap:wrap}
-  .pill{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);
-    color:var(--dim);background:#11141a}
-  .pill.on{color:var(--ok);border-color:#1f4d3a}
-  .pill.warn{color:var(--warn);border-color:#4d3a1f}
-  .btn{background:#1c2129;color:var(--ink);border:1px solid var(--line);border-radius:8px;
-    padding:6px 12px;cursor:pointer;font-size:13px}
-  .btn:hover{border-color:var(--accent);color:#fff}
-  .btn.sm{padding:3px 9px;font-size:12px}
-  section{padding:12px 14px;overflow:auto;min-height:0}
-  .sec-title{font-size:12px;color:var(--dim);letter-spacing:.8px;margin:0 0 8px}
-  .sess{padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;
-    cursor:pointer;background:#12151a}
-  .sess.active{border-color:var(--accent);background:#141b24}
-  .sess .sid{font-family:Consolas,monospace;font-size:12px;color:var(--dim)}
-  .sess .st{float:right;font-size:11px;color:var(--dim)}
-  .chat{flex:1;display:flex;flex-direction:column;min-height:0}
-  #log{flex:1;overflow:auto;padding:16px}
-  .msg{max-width:78%;margin-bottom:12px;padding:9px 12px;border-radius:12px;
-    white-space:pre-wrap;word-break:break-word}
-  .msg.user{margin-left:auto;background:#1b2c40;border:1px solid #24405c}
-  .msg.agent{background:#171b21;border:1px solid var(--line)}
-  .msg.sys{background:transparent;border:1px dashed var(--line);color:var(--dim);font-size:12.5px;
-    max-width:100%}
-  .msg .who{font-size:11px;color:var(--dim);margin-bottom:4px}
-  .composer{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px}
-  textarea{flex:1;resize:none;height:52px;background:#12151a;color:var(--ink);
-    border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;outline:none}
-  textarea:focus{border-color:var(--accent)}
-  #dyn{min-height:120px;border:1px dashed var(--line);border-radius:10px;padding:10px;
-    font-size:13px;color:var(--dim)}
-  #events{height:180px;overflow:auto;font:12px/1.5 Consolas,monospace;color:var(--dim)}
-  .ev{padding:2px 0;border-bottom:1px dotted #1d222a}
-  .ev b{color:var(--accent);font-weight:500}
-  table{width:100%;border-collapse:collapse;font-size:12.5px}
-  td{padding:3px 0;color:var(--dim)}
-  td b{color:var(--ink);font-weight:500}
+:root{
+  --r:12px; --r-sm:8px;
+  --font:"Segoe UI Variable","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"SF Mono",monospace;
+  --rail:248px;
+}
+[data-theme="light"]{
+  --bg:#f5f4f0; --bg2:#eceae3; --panel:#fdfcf9; --panel2:#f7f5ef;
+  --line:#e3ded2; --line2:#d3cdbf;
+  --ink:#211f1a; --ink2:#4b4740; --dim:#857f74;
+  --accent:#b2542b; --accent-ink:#ffffff; --accent-soft:#f2e3d8;
+  --ok:#417a50; --warn:#a7781a; --err:#ab3d3d;
+  --shadow:0 1px 2px rgba(40,33,20,.06),0 10px 28px rgba(40,33,20,.06);
+}
+[data-theme="dark"]{
+  --bg:#101010; --bg2:#161614; --panel:#1a1a17; --panel2:#20201c;
+  --line:#2b2a25; --line2:#3b3931;
+  --ink:#e9e5db; --ink2:#c5bfb2; --dim:#8b8578;
+  --accent:#e08a5f; --accent-ink:#1a120c; --accent-soft:#2a2019;
+  --ok:#7cc78a; --warn:#d5a552; --err:#e08585;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 14px 40px rgba(0,0,0,.28);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; font-family:var(--font); background:var(--bg); color:var(--ink);
+  font-size:13.5px; line-height:1.62; -webkit-font-smoothing:antialiased;
+}
+button,input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
+a{color:var(--accent)}
+.app{display:grid;grid-template-columns:var(--rail) 1fr;height:100%}
+
+/* ---------------- 侧栏 ---------------- */
+.rail{
+  background:var(--bg2); border-right:1px solid var(--line);
+  display:flex; flex-direction:column; padding:16px 12px 12px; gap:14px; overflow:hidden;
+}
+.brandrow{display:flex;align-items:center;gap:9px;padding:2px 6px 0}
+.brandrow img{width:26px;height:26px;border-radius:7px}
+.brandrow .name{font-weight:650;letter-spacing:.3px;font-size:14px}
+.brandrow .ver{color:var(--dim);font-size:11px;font-family:var(--mono);margin-left:auto}
+.agentbox{display:flex;flex-direction:column;gap:5px;padding:0 4px}
+.agentbox label{font-size:11px;color:var(--dim);letter-spacing:.4px}
+.nav{display:flex;flex-direction:column;gap:2px;margin-top:2px;flex:1}
+.nav-grp{font-size:11px;color:var(--dim);letter-spacing:.6px;padding:12px 8px 4px}
+.nav-item{
+  display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:var(--r-sm);
+  background:transparent;border:0;cursor:pointer;color:var(--ink2);text-align:left;width:100%;
+  transition:background .14s,color .14s;
+}
+.nav-item:hover{background:var(--panel2);color:var(--ink)}
+.nav-item.active{background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font-weight:550}
+.nav-item svg{width:15px;height:15px;flex:none;opacity:.85}
+.nav-item .badge{margin-left:auto;font-size:11px;color:var(--dim);font-family:var(--mono)}
+.rail-foot{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.chip{
+  display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:var(--r-sm);
+  background:var(--panel2);font-size:11.5px;color:var(--ink2);border:1px solid transparent;
+}
+.chip .k{color:var(--dim)}
+.chip button{margin-left:auto;background:none;border:0;cursor:pointer;color:var(--dim);padding:0}
+select,input[type=text],input[type=number],textarea{  background:var(--panel);border:1px solid var(--line);border-radius:var(--r-sm);
+  padding:7px 9px;outline:none;width:100%;transition:border-color .14s,box-shadow .14s;
+}
+select:focus,input:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+textarea{resize:none;line-height:1.6}
+input[type=range]{accent-color:var(--accent);width:100%}
+
+/* ---------------- 主区 ---------------- */
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.topbar{
+  height:52px;flex:none;display:flex;align-items:center;gap:10px;
+  padding:0 20px;border-bottom:1px solid var(--line);background:var(--bg);
+}
+.topbar .title{font-weight:600;font-size:14px}
+.topbar .sub{color:var(--dim);font-size:12px}
+.spacer{flex:1}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--ink2);font-size:11.5px;
+  font-family:var(--mono);
+}
+.pill.on{border-color:var(--accent);color:var(--accent)}
+.pill .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.icon-btn{
+  width:30px;height:30px;display:grid;place-items:center;border-radius:var(--r-sm);
+  background:transparent;border:1px solid transparent;cursor:pointer;color:var(--ink2);
+}
+.icon-btn:hover{background:var(--panel2);border-color:var(--line)}
+.icon-btn svg{width:16px;height:16px}
+.view{flex:1;min-height:0;display:none;overflow:auto}
+.view.active{display:block}
+.page{max-width:900px;margin:0 auto;padding:26px 24px 40px}
+.page h2{font-size:16px;margin:0 0 4px;font-weight:600}
+.page .desc{color:var(--dim);font-size:12.5px;margin:0 0 20px}
+.card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  padding:16px 18px;box-shadow:var(--shadow);
+}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .k{width:132px;flex:none;color:var(--ink2);font-size:12.5px}
+.row .v{flex:1;min-width:0}
+.row .hint{color:var(--dim);font-size:11.5px;margin-top:3px}
+.btn{
+  height:32px;padding:0 14px;border-radius:var(--r-sm);border:1px solid var(--line);
+  background:var(--panel2);color:var(--ink);cursor:pointer;font-size:12.5px;
+  transition:background .14s,border-color .14s,transform .05s;
+}
+.btn:hover{background:var(--panel);border-color:var(--line2)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:550}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent}
+.btn.sm{height:26px;padding:0 10px;font-size:11.5px}
+.btn.danger{color:var(--err);border-color:var(--line)}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:2px}
+.seg button{
+  border:0;background:transparent;padding:5px 12px;border-radius:999px;cursor:pointer;
+  color:var(--dim);font-size:12px;
+}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+
+/* ---------------- 对话 ---------------- */
+.chat{display:flex;flex-direction:column;height:100%;min-height:0}
+.chatbar{
+  flex:none;display:flex;gap:8px;align-items:center;padding:10px 20px;
+  border-bottom:1px solid var(--line);overflow-x:auto;
+}
+.sess-chip{
+  flex:none;display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;
+  background:var(--panel2);border:1px solid var(--line);cursor:pointer;font-size:11.5px;color:var(--ink2);
+}
+.sess-chip .st{font-family:var(--mono);color:var(--dim)}
+.sess-chip.active{border-color:var(--accent);color:var(--accent)}
+.log{flex:1;overflow-y:auto;min-height:0}
+.log-inner{max-width:840px;margin:0 auto;padding:26px 24px 10px;display:flex;flex-direction:column;gap:18px}
+.msg{display:flex;gap:11px;align-items:flex-start}
+.msg .av{
+  width:26px;height:26px;border-radius:8px;flex:none;display:grid;place-items:center;
+  font-size:11px;font-weight:600;background:var(--panel2);color:var(--ink2);border:1px solid var(--line);
+}
+.msg.user{flex-direction:row-reverse}
+.msg.user .bubble{
+  background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);
+  padding:10px 14px;max-width:70%;white-space:pre-wrap;
+}
+.msg.agent .bubble{padding:2px 0;max-width:88%;white-space:pre-wrap}
+.msg .bubble{color:var(--ink);overflow-wrap:anywhere}
+.msg.sys{justify-content:center}
+.msg.sys .bubble{color:var(--dim);font-size:12px;background:transparent;padding:0}
+.msg .meta{font-size:10.5px;color:var(--dim);margin-top:5px;font-family:var(--mono)}
+.composer{flex:none;padding:12px 20px 18px;border-top:1px solid var(--line);background:var(--bg)}
+.composer-in{max-width:840px;margin:0 auto}
+.composer-box{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;
+  box-shadow:var(--shadow);transition:border-color .14s,box-shadow .14s;
+}
+.composer-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.composer-box textarea{border:0;background:transparent;padding:2px 2px 6px;font-size:13.5px}
+.composer-box textarea:focus{box-shadow:none}
+.crow{display:flex;align-items:center;gap:8px;padding-top:4px}
+.crow .hint{color:var(--dim);font-size:11.5px}
+
+.msg .av img{width:100%;height:100%;border-radius:7px}
+.msg .body{min-width:0}
+.md p{margin:0 0 8px}
+.md p:last-child{margin-bottom:0}
+.md ul,.md ol{margin:4px 0 10px;padding-left:20px}
+.md li{margin:2px 0}
+.md code{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:4px;padding:1px 5px}
+.md pre.code{font-family:var(--mono);font-size:12px;background:var(--panel2);border:1px solid var(--line);
+  border-radius:var(--r-sm);padding:10px 12px;overflow:auto;margin:6px 0 10px;white-space:pre}
+.md .h{display:block;margin:10px 0 6px;font-weight:600}
+
+/* ---------------- Agent ---------------- */
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px}
+.stat .lab{font-size:11.5px;color:var(--dim)}
+.stat .val{font-size:19px;font-weight:600;margin-top:2px;font-family:var(--mono)}
+.bar{height:5px;background:var(--panel2);border-radius:999px;overflow:hidden;margin-top:10px}
+.bar > i{display:block;height:100%;background:var(--accent);width:0}
+.agent-card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+  padding:14px 16px;margin-bottom:12px;
+}
+.ac-head{display:flex;align-items:center;gap:9px}
+.ac-name{font-weight:600;font-size:13.5px}
+.ac-id{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.tag{
+  font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);
+  color:var(--dim);font-family:var(--mono);
+}
+.tag.run{border-color:var(--accent);color:var(--accent)}
+.tag.ok{border-color:var(--ok);color:var(--ok)}
+.tag.err{border-color:var(--err);color:var(--err)}
+.child{
+  margin-top:10px;padding:10px 12px;border-left:2px solid var(--line2);
+  background:var(--panel2);border-radius:0 var(--r-sm) var(--r-sm) 0;
+}
+.child .t{font-weight:550;font-size:12.5px}
+.child .r{color:var(--ink2);font-size:12px;margin-top:4px;white-space:pre-wrap}
+.pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);
+  animation:p 1.2s infinite ease-in-out}
+@keyframes p{0%,100%{opacity:.35}50%{opacity:1}}
+
+/* ---------------- 记忆 ---------------- */
+.mem-item{
+  padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);
+  margin-bottom:9px;
+}
+.mem-item .txt{font-size:13px}
+.mem-item .foot{display:flex;gap:12px;align-items:center;margin-top:6px;color:var(--dim);font-size:11px;font-family:var(--mono)}
+.mem-item .foot .del{margin-left:auto;color:var(--dim);cursor:pointer;border:0;background:none}
+.mem-item .foot .del:hover{color:var(--err)}
+
+/* ---------------- 设置 ---------------- */
+.set-grp{margin-bottom:16px}
+.set-grp .head{font-size:12px;color:var(--dim);letter-spacing:.5px;margin:0 2px 8px}
+
+/* ---------------- 抽屉 ---------------- */
+.drawer{
+  position:fixed;right:0;top:0;bottom:0;width:340px;background:var(--panel);
+  border-left:1px solid var(--line);box-shadow:var(--shadow);transform:translateX(100%);
+  transition:transform .2s ease;z-index:20;display:flex;flex-direction:column;
+}
+.drawer.open{transform:none}
+.drawer .dhead{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.drawer .dbody{overflow:auto;padding:14px 16px;flex:1}
+.ev{font-size:11.5px;font-family:var(--mono);color:var(--ink2);padding:3px 0;border-bottom:1px dashed var(--line)}
+.ev b{color:var(--accent);font-weight:500}
+.kv{display:flex;justify-content:space-between;padding:5px 0;font-size:12px;color:var(--ink2)}
+.kv span:last-child{color:var(--ink);font-family:var(--mono)}
+.dyn-box{margin-top:14px;padding:12px;border:1px dashed var(--line2);border-radius:var(--r-sm);color:var(--dim);font-size:12px}
+
+/* ---------------- toast ---------------- */
+.toast{
+  position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);opacity:0;pointer-events:none;
+  background:var(--panel);border:1px solid var(--line2);box-shadow:var(--shadow);
+  padding:9px 16px;border-radius:999px;font-size:12.5px;transition:.2s;z-index:30;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:99px;border:2px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:var(--dim)}
+@media (max-width:900px){
+  :root{--rail:210px}
+  .page{padding:20px 16px 30px}
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <!-- 左：会话 -->
-  <div class="col">
-    <header>
-      <div class="brand"><img src="/assets/logo-256.png" alt="" style="width:22px;height:22px;border-radius:6px;vertical-align:-6px;margin-right:8px">hclaw<small>桌面工作台</small></div>
-    </header>
-    <section style="flex:1">
-      <p class="sec-title">会话</p>
-      <div id="sessions"></div>
-      <button class="btn sm" id="newSession" style="width:100%;margin-top:6px">+ 新建会话</button>
-      <p class="sec-title" style="margin-top:18px">运行态</p>
-      <table id="statTable"></table>
-    </section>
-  </div>
-
-  <!-- 中：对话 -->
-  <div class="col chat">
-    <header>
-      <div class="pills">
-        <span class="pill on" id="pillRuntime">runtime</span>
-        <span class="pill" id="pillSession">未选会话</span>
-        <span class="pill" id="pillBind">本机模式</span>
-      </div>
-      <div class="pills">
-        <button class="btn sm" id="btnPause">暂停</button>
-        <button class="btn sm" id="btnTerminate">终止</button>
-        <button class="btn sm" id="btnSnap">快照</button>
-      </div>
-    </header>
-    <div id="log"></div>
-    <div class="composer">
-      <textarea id="input" placeholder="说事。支持 /skill 名称、/lua 代码、!sessionid! 终止协议"></textarea>
-      <button class="btn" id="send">发送</button>
+<div class="app">
+  <aside class="rail">
+    <div class="brandrow">
+      <img src="/assets/logo-256.png" alt="" />
+      <div class="name">hclaw</div>
+      <div class="ver" id="verLabel">0.2</div>
     </div>
-  </div>
 
-  <!-- 右：动态面板 + 事件 -->
-  <div class="col">
-    <header><div class="brand" style="font-size:13px">动态面板</div>
-      <div class="pills">
-        <button class="btn sm" id="btnUiReset">还原</button>
-        <button class="btn sm" id="btnQuit">退出服务</button>
-      </div></header>
-    <section>
-      <div id="dyn">Agent 运行时可通过 ui.patch 改写这块区域。临时生效，重启即还原；持久化走插件 ui.html。</div>
-    </section>
-    <header style="border-top:1px solid var(--line)">
-      <div class="brand" style="font-size:13px">事件流</div>
-      <span class="pill" id="sseState">SSE</span>
+    <div class="agentbox">
+      <label>当前 AGENT</label>
+      <select id="agentSelect" class="select"></select>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-grp">工作区</div>
+      <button class="nav-item active" data-view="chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 12a8 8 0 1 1-3.2 6.4L21 21l-1-4.2" stroke-linecap="round"/></svg>
+        对话 <span class="badge" id="badgeTurns">0 轮</span>
+      </button>
+      <button class="nav-item" data-view="agents">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="5" r="2.4"/><circle cx="5" cy="18" r="2.4"/><circle cx="19" cy="18" r="2.4"/><path d="M12 7.4v4M12 11.4L6 15.6M12 11.4l6 4.2" stroke-linecap="round"/></svg>
+        Agent <span class="badge" id="badgeAgents">0</span>
+      </button>
+      <button class="nav-item" data-view="memory">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="M8 8h8M8 12h8M8 16h5" stroke-linecap="round"/></svg>
+        记忆 <span class="badge" id="badgeMemory">0</span>
+      </button>
+
+      <div class="nav-grp">系统</div>
+      <button class="nav-item" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7L5.6 18.4" stroke-linecap="round"/></svg>
+        设置
+      </button>
+    </nav>
+
+    <div class="rail-foot">
+      <div class="chip"><span class="k">后端</span><span id="railRuntime">…</span></div>
+      <div class="chip"><span class="k">主题</span>
+        <button id="railThemeBtn" title="在暗/亮之间切换">切换</button>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div class="title" id="viewTitle">对话</div>
+      <div class="sub" id="viewSub"></div>
+      <div class="spacer"></div>
+      <span class="pill" id="pillModel">model</span>
+      <span class="pill" id="pillSse"><span class="dot"></span><span id="sseText">连接中</span></span>
+      <button class="icon-btn" id="btnDrawer" title="运行面板">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M15 4.5v15" stroke-linecap="round"/></svg>
+      </button>
     </header>
-    <section style="height:34vh">
-      <div id="events"></div>
+
+    <!-- 对话 -->
+    <section class="view active" id="view-chat">
+      <div class="chat">
+        <div class="chatbar" id="sessionBar"></div>
+        <div class="log" id="log"><div class="log-inner" id="logInner"></div></div>
+        <div class="composer">
+          <div class="composer-in">
+            <div class="composer-box">
+              <textarea id="input" rows="2" placeholder="说事。支持 /skill 名称、/lua 代码、!sessionid! 终止协议"></textarea>
+              <div class="crow">
+                <span class="hint">Ctrl/⌘ + Enter 发送</span>
+                <div class="spacer"></div>
+                <button class="btn sm ghost" id="btnNewSession">新会话</button>
+                <button class="btn sm" id="btnPause">暂停</button>
+                <button class="btn sm danger" id="btnTerminate">终止</button>
+                <button class="btn primary" id="send">发送</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
+
+    <!-- Agent -->
+    <section class="view" id="view-agents">
+      <div class="page">
+        <h2>Agent 编排</h2>
+        <p class="desc">根 Agent 由会话承载，子 Agent 真实执行任务后把结果回写到父会话；配额与深度由熔断器统一看守。</p>
+        <div class="statgrid">
+          <div class="stat"><div class="lab">运行中</div><div class="val" id="stRunning">0</div></div>
+          <div class="stat"><div class="lab">已派生（本轮）</div><div class="val" id="stSpawned">0</div></div>
+          <div class="stat"><div class="lab">子 Agent 配额</div><div class="val" id="stQuota">0/0</div>
+            <div class="bar"><i id="quotaBar"></i></div></div>
+          <div class="stat"><div class="lab">最大深度</div><div class="val" id="stDepth">0</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px">
+          <div style="font-weight:600;margin-bottom:10px">派生子 Agent</div>
+          <div class="grid2">
+            <div>
+              <div class="hint" style="color:var(--dim);font-size:11.5px;margin-bottom:4px">父 Agent</div>
+              <select id="spawnParent"></select>
+            </div>
+            <div>
+              <div class="hint" style="color:var(--dim);font-size:11.5px;margin-bottom:4px">角色</div>
+              <input type="text" id="spawnRole" value="helper" />
+            </div>
+          </div>
+          <div style="margin-top:10px">
+            <div class="hint" style="color:var(--dim);font-size:11.5px;margin-bottom:4px">任务</div>
+            <textarea id="spawnTask" rows="2" placeholder="把这件事写清楚：要它查什么、整理什么、输出成什么样"></textarea>
+          </div>
+          <div class="crow" style="margin-top:10px">
+            <div class="spacer"></div>
+            <button class="btn primary" id="btnSpawn">派生并执行</button>
+          </div>
+        </div>
+
+        <div id="agentTree"></div>
+      </div>
+    </section>
+
+    <!-- 记忆 -->
+    <section class="view" id="view-memory">
+      <div class="page">
+        <h2>长期记忆</h2>
+        <p class="desc">写入即可召回。语义后端按“相似度 + 新鲜度 + 重要度”三路打分；关键词后端不算向量，老机型更快；也可以整个关掉。</p>
+
+        <div class="card" style="margin-bottom:16px">
+          <div class="row" style="padding-top:0">
+            <div class="k">后端</div>
+            <div class="v">
+              <div class="seg" id="memBackendSeg">
+                <button data-backend="qwenpaw">语义</button>
+                <button data-backend="simple">关键词</button>
+                <button data-backend="off">关闭</button>
+              </div>
+              <div class="hint" id="memBackendHint">语义：特征哈希向量，中文 1/2-gram 切分</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="k">检索</div>
+            <div class="v" style="display:flex;gap:8px">
+              <input type="text" id="memQuery" placeholder="查一句：我上次说要做的那个功能叫什么？" />
+              <button class="btn" id="btnMemSearch" style="flex:none">搜</button>
+              <button class="btn ghost" id="btnMemAll" style="flex:none">全部</button>
+            </div>
+          </div>
+          <div class="row" style="border-bottom:0">
+            <div class="k">写入</div>
+            <div class="v" style="display:flex;gap:8px;align-items:flex-start">
+              <input type="text" id="memText" placeholder="要记住的事实，一句话" />
+              <input type="number" id="memImp" value="0.6" min="0" max="1" step="0.1" style="width:74px;flex:none" title="重要度 0-1" />
+              <button class="btn primary" id="btnMemAdd" style="flex:none">记住</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="memStats" style="color:var(--dim);font-size:11.5px;margin-bottom:10px;font-family:var(--mono)"></div>
+        <div id="memList"></div>
+      </div>
+    </section>
+
+    <!-- 设置 -->
+    <section class="view" id="view-settings">
+      <div class="page">
+        <h2>设置</h2>
+        <p class="desc">改完点保存，能就地生效的立刻生效（后端、模型、记忆、配额、主题），端口改动需要重启程序。</p>
+
+        <div class="set-grp">
+          <div class="head">外观</div>
+          <div class="card">
+            <div class="row" style="padding-top:0">
+              <div class="k">主题</div>
+              <div class="v">
+                <div class="seg" id="themeSeg">
+                  <button data-theme="dark">暗色</button>
+                  <button data-theme="light">亮色</button>
+                  <button data-theme="auto">跟随系统</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-grp">
+          <div class="head">模型后端</div>
+          <div class="card">
+            <div class="row" style="padding-top:0">
+              <div class="k">后端</div>
+              <div class="v" style="display:flex;gap:10px;align-items:center">
+                <select id="setRuntime" style="max-width:220px">
+                  <option value="ollama">Ollama（本机）</option>
+                  <option value="local">Local（零依赖回退）</option>
+                  <option value="hermes">Hermes（外部进程）</option>
+                </select>
+                <span class="hint" id="runtimeHint" style="margin:0"></span>
+              </div>
+            </div>
+            <div class="row">
+              <div class="k">模型</div>
+              <div class="v" style="display:flex;gap:8px">
+                <input type="text" id="setModel" list="modelList" />
+                <datalist id="modelList"></datalist>
+                <button class="btn ghost" id="btnReloadModels" style="flex:none">拉取</button>
+              </div>
+            </div>
+            <div class="row">
+              <div class="k">服务地址</div>
+              <div class="v"><input type="text" id="setBaseUrl" /></div>
+            </div>
+            <div class="row">
+              <div class="k">温度</div>
+              <div class="v" style="display:flex;align-items:center;gap:12px">
+                <input type="range" id="setTemp" min="0" max="1.5" step="0.1" style="flex:1" />
+                <span style="font-family:var(--mono);width:34px" id="tempVal">0.7</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-grp">
+          <div class="head">记忆与调度</div>
+          <div class="card">
+            <div class="row" style="padding-top:0">
+              <div class="k">记忆后端</div>
+              <div class="v">
+                <select id="setMemory">
+                  <option value="qwenpaw">语义（qwenpaw 风格）</option>
+                  <option value="simple">关键词（更快）</option>
+                  <option value="off">关闭记忆</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <div class="k">子 Agent 配额</div>
+              <div class="v"><input type="number" id="setSubagents" min="1" max="12" /></div>
+            </div>
+            <div class="row">
+              <div class="k">最大深度</div>
+              <div class="v"><input type="number" id="setDepth" min="1" max="6" /></div>
+            </div>
+            <div class="row">
+              <div class="k">轮次上限</div>
+              <div class="v"><input type="number" id="setTurns" min="10" max="500" /></div>
+            </div>
+            <div class="row">
+              <div class="k">心跳间隔</div>
+              <div class="v" style="display:flex;gap:8px;align-items:center">
+                <input type="number" id="setBeat" min="1" max="60" step="1" />
+                <span class="hint" style="margin:0">秒</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-grp">
+          <div class="head">网络</div>
+          <div class="card">
+            <div class="row" style="padding-top:0">
+              <div class="k">监听</div>
+              <div class="v" style="font-family:var(--mono)" id="setBind">…</div>
+            </div>
+            <div class="row">
+              <div class="k">访问令牌</div>
+              <div class="v" style="display:flex;gap:8px;align-items:center">
+                <input type="text" id="setToken" readonly style="font-family:var(--mono)" />
+                <button class="btn sm ghost" id="btnCopyToken" style="flex:none">复制</button>
+              </div>
+            </div>
+            <div class="row" style="border-bottom:0">
+              <div class="k">模式</div>
+              <div class="v hint" id="setMode" style="margin:0"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="set-grp">
+          <div class="head">维护</div>
+          <div class="card">
+            <div class="row" style="padding-top:0">
+              <div class="k">检查点</div>
+              <div class="v" style="display:flex;gap:8px">
+                <button class="btn" id="btnSnap">打快照</button>
+                <button class="btn ghost" id="btnUiReset">还原动态面板</button>
+              </div>
+            </div>
+            <div class="row" style="border-bottom:0">
+              <div class="k">进程</div>
+              <div class="v" style="display:flex;gap:8px;align-items:center">
+                <button class="btn danger" id="btnQuit">退出服务</button>
+                <span class="hint" style="margin:0" id="setVersion"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="crow" style="margin-top:6px">
+          <div class="spacer"></div>
+          <button class="btn primary" id="btnSaveSettings">保存设置</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="drawer" id="drawer">
+  <div class="dhead">
+    <div style="font-weight:600">运行面板</div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="btnDrawerClose">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 6l12 12M18 6l-12 12" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="dbody">
+    <div id="kvBox"></div>
+    <div style="font-size:11.5px;color:var(--dim);margin:16px 0 6px;letter-spacing:.5px">事件流</div>
+    <div id="events"></div>
+    <div style="font-size:11.5px;color:var(--dim);margin:16px 0 6px;letter-spacing:.5px">动态面板</div>
+    <div class="dyn-box" id="dyn">Agent 可通过 ui.patch 实时改写这块区域，重启即还原。</div>
   </div>
 </div>
 
+<div class="toast" id="toast"></div>
+
 <script>
 const TOKEN = "{{TOKEN}}";
-const api = (p, opt={}) => fetch(p, {...opt, headers:{"Content-Type":"application/json","X-HCLaw-Token":TOKEN}})
-  .then(r => r.json());
+const api = (p, opt={}) => fetch(p, {...opt, headers:{"Content-Type":"application/json","X-HCLaw-Token":TOKEN}}).then(r => r.json());
 
-let current = null;
+const $ = id => document.getElementById(id);
+let state = {settings:null, sessions:[], current:null, agents:[], mem:[]};
+let es = null;
 
-function pill(el, text, cls=""){ el.textContent = text; el.className = "pill " + cls; }
+function banner(msg){
+  let b = document.getElementById("errbanner");
+  if(!b){
+    b = document.createElement("div"); b.id = "errbanner";
+    b.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99;background:#7a2b2b;color:#fff;padding:8px 14px;font-size:12px;font-family:monospace;white-space:pre-wrap";
+    document.body.appendChild(b);
+  }
+  b.textContent += msg + "\n";
+}
+window.addEventListener("error", e => banner("JS 错误：" + e.message + " @" + e.filename + ":" + e.lineno));
+window.addEventListener("unhandledrejection", e => banner("未处理异常：" + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
 
-function addMsg(role, text){
-  const log = document.getElementById("log");
-  const d = document.createElement("div");
-  d.className = "msg " + role;
-  const who = {user:"我", agent:"agent", sys:"系统"}[role] || role;
-  d.innerHTML = `<div class="who">${who}</div>`;
-  const body = document.createElement("div");
-  body.textContent = text; d.appendChild(body);
-  log.appendChild(d); log.scrollTop = log.scrollHeight;
+/* ---------- 基础 ---------- */
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 2200);
+}
+function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* 轻量 Markdown：只处理最常出现的几种，先转义再上标签，避免 XSS */
+function md(src){
+  let s = esc(src).replace(/^```.*?\n([\s\S]*?)```/gm, (m, code) => `<pre class="code">${code.trimEnd()}</pre>`);
+  s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
+  s = s.replace(/^#{1,4}\s+(.+)$/gm, '<strong class="h">$1</strong>');
+  const lines = s.split("\n");
+  let out = "", list = null;
+  const flush = () => { if(list){ out += `</${list}>`; list = null; } };
+  for(const ln of lines){
+    const ul = ln.match(/^\s*[-*·]\s+(.*)$/);
+    const ol = ln.match(/^\s*\d+[.、)]\s+(.*)$/);
+    if(ul || ol){
+      const kind = ul ? "ul" : "ol";
+      if(list !== kind){ flush(); out += `<${kind}>`; list = kind; }
+      out += `<li>${(ul || ol)[1]}</li>`;
+    } else if(!ln.trim()){
+      flush(); out += "\n";
+    } else {
+      flush(); out += `<p>${ln}</p>`;
+    }
+  }
+  flush();
+  return out.replace(/<p><\/p>/g, "");
 }
 
-async function refresh(){
+function applyTheme(mode){
+  const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const real = mode === "auto" ? (sysDark ? "dark" : "light") : mode;
+  document.documentElement.dataset.theme = real;
+  const seg = $("themeSeg");
+  if(seg) [...seg.children].forEach(b => b.classList.toggle("on", b.dataset.theme === mode));
+}
+function setView(v){
+  document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.view === v));
+  document.querySelectorAll(".view").forEach(s => s.classList.toggle("active", s.id === "view-" + v));
+  const titles = {chat:["对话","与当前 Agent 的实时会话"],agents:["Agent","层级、状态与子 Agent 输出"],memory:["记忆","可检索的长期事实"],settings:["设置","外观、模型、记忆、网络"]};
+  $("viewTitle").textContent = titles[v][0];
+  $("viewSub").textContent = titles[v][1];
+  if(v === "agents") loadAgents();
+  if(v === "memory") loadMemory();
+  if(v === "settings") fillSettings();
+  history.replaceState(null, "", "#" + v);
+}
+
+/* ---------- 会话 ---------- */
+async function refreshState(){
   const s = await api("/api/state");
-  pill(document.getElementById("pillRuntime"),
-       "runtime:" + s.runtime, "on");
-  pill(document.getElementById("pillBind"),
-       s.bind.allow_lan ? "局域网模式" : "本机模式",
-       s.bind.allow_lan ? "warn" : "");
-  const box = document.getElementById("sessions");
-  box.innerHTML = "";
-  (s.sessions || []).forEach(x => {
-    const el = document.createElement("div");
-    el.className = "sess" + (x.id === current ? " active" : "");
-    el.innerHTML = `<span class="st">${x.state}</span><div class="sid">${x.id}</div>
-      <div style="font-size:12px;color:#8b94a3">${x.persona} · 轮次 ${x.turn}</div>`;
-    el.onclick = () => { current = x.id; refresh();
-      pill(document.getElementById("pillSession"), x.id + " · " + x.state, "on"); };
-    box.appendChild(el);
-  });
-  const t = document.getElementById("statTable");
-  t.innerHTML = `
-    <tr><td>记忆条目</td><td><b>${s.memory ? s.memory.count : 0}</b></td></tr>
-    <tr><td>技能</td><td><b>${s.skills}</b></td></tr>
-    <tr><td>熔断次数</td><td><b>${s.breaker_trips}</b></td></tr>
-    <tr><td>消息投递</td><td><b>${s.broker.published}</b></td></tr>
-    <tr><td>去重丢弃</td><td><b>${s.broker.deduped}</b></td></tr>
-    <tr><td>运行时长</td><td><b>${s.uptime_s}s</b></td></tr>`;
-  document.getElementById("dyn").innerHTML =
-    (s.ui.ephemeral.html || "Agent 运行时可通过 ui.patch 改写这块区域。");
+  state.sessions = (s.sessions || []).filter(x => !(x.meta && x.meta.parent));
+  $("railRuntime").textContent = s.runtime;
+  $("badgeAgents").textContent = (s.sessions || []).length;
+  $("badgeTurns").textContent = (state.current && (s.sessions || []).find(x=>x.id===state.current)?.turn || 0) + " 轮";
+  $("pillModel").textContent = (state.settings && state.settings.llm_model) || s.runtime;
+  renderSessionBar();
+  renderAgentSelect();
+  $("kvBox").innerHTML = `
+    <div class="kv"><span>后端</span><span>${esc(s.runtime)}</span></div>
+    <div class="kv"><span>技能</span><span>${s.skills}</span></div>
+    <div class="kv"><span>记忆</span><span>${s.memory ? s.memory.count : 0} 条 · ${s.memory ? s.memory.backend : "-"}</span></div>
+    <div class="kv"><span>熔断</span><span>${s.breaker_trips}</span></div>
+    <div class="kv"><span>消息投递 / 去重</span><span>${s.broker.published} / ${s.broker.deduped}</span></div>
+    <div class="kv"><span>运行时长</span><span>${s.uptime_s}s</span></div>`;
+  $("dyn").innerHTML = (s.ui.ephemeral && s.ui.ephemeral.html) || "Agent 可通过 ui.patch 实时改写这块区域，重启即还原。";
   (s.ui.overlays || []).forEach(o => {
     const d = document.createElement("div");
-    d.innerHTML = `<div class="sec-title" style="margin-top:10px">插件 · ${o.name}</div>` + o.html;
-    document.getElementById("dyn").appendChild(d);
+    d.innerHTML = `<div style="color:var(--dim);font-size:11px;margin-top:8px">插件 · ${esc(o.name)}</div>` + o.html;
+    $("dyn").appendChild(d);
   });
+  $("badgeMemory").textContent = s.memory ? s.memory.count : 0;
 }
 
+function renderSessionBar(){
+  const bar = $("sessionBar"); bar.innerHTML = "";
+  state.sessions.forEach(x => {
+    const el = document.createElement("button");
+    el.className = "sess-chip" + (x.id === state.current ? " active" : "");
+    el.innerHTML = `<span class="st">${x.state}</span>${esc(x.meta && x.meta.label ? x.meta.label : x.persona)}`;
+    el.onclick = () => selectSession(x.id);
+    bar.appendChild(el);
+  });
+  if(!state.sessions.length){
+    const el = document.createElement("div");
+    el.className = "sess-chip"; el.textContent = "还没有会话，点右侧「新会话」";
+    bar.appendChild(el);
+  }
+}
+
+function renderAgentSelect(){
+  const sel = $("agentSelect"); const keep = sel.value || state.current;
+  sel.innerHTML = "";
+  state.sessions.forEach(x => {
+    const o = document.createElement("option");
+    o.value = x.id; o.textContent = (x.meta && x.meta.label) ? x.meta.label : x.id;
+    sel.appendChild(o);
+  });
+  if(state.sessions.length) sel.value = keep && state.sessions.some(x=>x.id===keep) ? keep : state.sessions[0].id;
+}
+
+async function selectSession(id){
+  state.current = id;
+  renderSessionBar();
+  const sel = $("agentSelect"); if(sel) sel.value = id;
+  const cur = state.sessions.find(x => x.id === id);
+  $("badgeTurns").textContent = (cur ? cur.turn : 0) + " 轮";
+  await loadHistory();
+}
+
+async function loadHistory(){
+  const box = $("logInner"); box.innerHTML = "";
+  if(!state.current) return;
+  const h = await api("/api/session/history?session=" + encodeURIComponent(state.current));
+  if(!h.ok) return;
+  (h.history || []).forEach(r => {
+    if(r.dir === "in") addMsg("user", r.content);
+    else if(r.dir === "child") addMsg("agent", r.content, "子 Agent · " + (r.from || ""));
+    else addMsg("agent", r.content);
+  });
+  scrollLog();
+}
+
+function addMsg(role, text, meta){
+  const inner = $("logInner");
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  if(role === "sys"){
+    d.innerHTML = `<div class="bubble">${esc(text)}</div>`;
+  } else if(role === "user"){
+    d.innerHTML = `<div class="av">我</div><div><div class="bubble">${esc(text)}</div>
+      ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>`;
+  } else {
+    d.innerHTML = `<div class="av ai"><img src="/assets/logo-256.png" alt="" /></div>
+      <div class="body"><div class="bubble md">${md(text)}</div>
+      ${meta ? `<div class="meta">${esc(meta)}</div>` : ""}</div>`;
+  }
+  inner.appendChild(d);
+  scrollLog();
+}
+function scrollLog(){ const l = $("log"); l.scrollTop = l.scrollHeight; }
+
 async function newSession(){
-  const r = await api("/api/session", {method:"POST", body:"{}"});
-  if(r.ok){ current = r.session.id; await refresh();
-    addMsg("sys", `会话已创建：${r.session.id}`); }
+  const r = await api("/api/session", {method:"POST", body:JSON.stringify({})});
+  if(r.ok){ state.current = r.session.id; await refreshState(); await selectSession(r.session.id); toast("新会话已建立"); }
 }
 
 async function send(){
-  const ta = document.getElementById("input");
-  const text = ta.value.trim();
-  if(!text) return;
-  if(!current){ addMsg("sys", "先建一个会话"); return; }
+  const ta = $("input"); const text = ta.value.trim(); if(!text) return;
+  if(!state.current){ await newSession(); }
   ta.value = "";
   addMsg("user", text);
-  const r = await api("/api/chat", {method:"POST",
-    body: JSON.stringify({session: current, text})});
+  const r = await api("/api/chat", {method:"POST", body:JSON.stringify({session: state.current, text})});
   if(!r.ok){ addMsg("sys", "失败：" + r.error); return; }
   (r.replies || []).forEach(m => {
-    const role = m.role === "agent" ? "agent" : (m.kind === "error" ? "sys" : "sys");
-    addMsg(role, m.content);
+    addMsg(m.role === "agent" ? "agent" : "sys", m.content);
   });
   if(r.blocked) addMsg("sys", "本轮被拦截：" + r.blocked);
-  refresh();
+  refreshState();
 }
 
-async function action(a){
-  if(!current){ addMsg("sys", "先选一个会话"); return; }
-  const r = await api("/api/session/action", {method:"POST",
-    body: JSON.stringify({session: current, action: a})});
-  addMsg("sys", r.ok ? `已${a}：${current}` : "失败：" + r.error);
-  refresh();
+async function sessionAction(a){
+  if(!state.current){ toast("先建一个会话"); return; }
+  const r = await api("/api/session/action", {method:"POST", body:JSON.stringify({session:state.current, action:a})});
+  toast(r.ok ? `已${a}` : "失败：" + r.error);
+  refreshState();
 }
 
-document.getElementById("send").onclick = send;
-document.getElementById("newSession").onclick = newSession;
-document.getElementById("btnPause").onclick = () => action("pause");
-document.getElementById("btnTerminate").onclick = () => action("terminate");
-document.getElementById("btnSnap").onclick = async () => {
-  const r = await api("/api/snapshot", {method:"POST", body:"{}"});
-  addMsg("sys", r.ok ? `快照已生成：${r.snapshot.tag}` : "失败：" + r.error);
-};
-document.getElementById("btnUiReset").onclick = async () => {
-  await api("/api/ui/reset", {method:"POST", body:"{}"}); refresh();
-};
-document.getElementById("btnQuit").onclick = async () => {
-  if(!confirm("关闭 hclaw 服务？关闭后需要重新启动程序。")) return;
-  try { await api("/api/shutdown", {method:"POST", body:"{}"}); } catch(e) {}
-  addMsg("sys", "服务正在退出，可以直接关闭这个页面。");
-};
-document.getElementById("input").addEventListener("keydown", e => {
-  if(e.key === "Enter" && (e.ctrlKey || e.metaKey)) send();
-});
+/* ---------- Agent ---------- */
+async function loadAgents(){
+  const r = await api("/api/agents");
+  if(!r.ok) return;
+  const rows = r.agents || [];
+  const roots = rows.filter(a => !a.parent);
+  const children = rows.filter(a => a.parent);
+  const running = rows.filter(a => a.status === "running").length;
+  const spawned = Object.values(r.quota.spawned || {}).reduce((a,b)=>a+b,0);
+  const quota = r.quota.max_subagents_per_session;
+  $("stRunning").textContent = running;
+  $("stSpawned").textContent = spawned;
+  $("stQuota").textContent = spawned + "/" + quota;
+  $("stDepth").textContent = r.quota.max_depth;
+  $("quotaBar").style.width = Math.min(100, quota ? (spawned / quota) * 100 : 0) + "%";
+  $("badgeAgents").textContent = rows.length;
 
-// SSE
-let es;
+  const sel = $("spawnParent");
+  sel.innerHTML = "";
+  roots.forEach(a => {
+    const o = document.createElement("option");
+    o.value = a.id; o.textContent = a.label || a.id;
+    sel.appendChild(o);
+  });
+  if(state.current) sel.value = state.current;
+
+  const tree = $("agentTree"); tree.innerHTML = "";
+  if(!roots.length){ tree.innerHTML = `<div class="card" style="color:var(--dim)">还没有根 Agent。先在「对话」里建一个会话。</div>`; return; }
+  roots.forEach(a => {
+    const kids = children.filter(c => c.parent === a.id);
+    const d = document.createElement("div");
+    d.className = "agent-card";
+    const stateTag = a.status === "running" ? `<span class="tag run"><span class="pulse"></span> running</span>`
+      : `<span class="tag">${esc(a.state)}</span>`;
+    d.innerHTML = `
+      <div class="ac-head">
+        <div class="ac-name">${esc(a.label || a.persona)}</div>
+        <div class="ac-id">${esc(a.id)}</div>
+        ${stateTag}
+        <div class="spacer" style="flex:1"></div>
+        <span class="tag">${a.turn} 轮</span>
+        <span class="tag">${a.age_s}s</span>
+      </div>
+      ${kids.map(k => `
+        <div class="child">
+          <div class="t">${esc(k.persona)} · ${esc(k.task || k.label)}
+            ${k.status === "running" ? `<span class="tag run"><span class="pulse"></span>执行中</span>` :
+              k.status === "error" ? `<span class="tag err">失败</span>` : `<span class="tag ok">完成 ${k.elapsed_ms ? k.elapsed_ms + 'ms' : ''}</span>`}</div>
+          ${k.result ? `<div class="r md">${md(k.result)}</div>` : ""}
+        </div>`).join("")}
+      ${kids.length ? "" : `<div style="margin-top:8px;color:var(--dim);font-size:12px">没有子 Agent。上面填任务即可派生。</div>`}`;
+    tree.appendChild(d);
+  });
+}
+
+async function spawnAgent(){
+  const parent = $("spawnParent").value;
+  const task = $("spawnTask").value.trim();
+  const role = $("spawnRole").value.trim() || "helper";
+  if(!parent){ toast("先选父 Agent"); return; }
+  if(!task){ toast("任务还没写"); return; }
+  const r = await api("/api/agents/spawn", {method:"POST", body:JSON.stringify({parent, task, role})});
+  if(!r.ok){ toast("派生失败：" + r.error); return; }
+  $("spawnTask").value = "";
+  toast("子 Agent 已派出：" + r.child);
+  loadAgents();
+}
+
+/* ---------- 记忆 ---------- */
+async function loadMemory(query){
+  const url = query ? `/api/memory?q=${encodeURIComponent(query)}&k=8` : "/api/memory/list?limit=40";
+  const r = await api(url);
+  if(!r.ok){ toast(r.error || "记忆后端不可用"); return; }
+  const items = r.items || [];
+  if(r.stats) $("memStats").textContent = `后端 ${r.stats.backend} · ${r.stats.count} 条 · 平均重要度 ${r.stats.avg_importance}`;
+  const list = $("memList"); list.innerHTML = "";
+  if(!items.length){ list.innerHTML = `<div class="card" style="color:var(--dim)">${query ? "没召回内容" : "记忆库为空，上面写一条试试"}</div>`; return; }
+  items.forEach(it => {
+    const d = document.createElement("div");
+    d.className = "mem-item";
+    const when = new Date((it.created_at || 0) * 1000).toLocaleString("zh-CN", {hour12:false});
+    d.innerHTML = `<div class="txt">${esc(it.text)}</div>
+      <div class="foot"><span>${esc(it.namespace)}</span><span>imp ${it.importance}</span>
+      <span>命中 ${it.hits}</span><span>${when}</span>
+      <button class="del" data-id="${esc(it.id)}">删除</button></div>`;
+    d.querySelector(".del").onclick = async () => {
+      await api("/api/memory/delete", {method:"POST", body:JSON.stringify({id: it.id})});
+      loadMemory();
+    };
+    list.appendChild(d);
+  });
+  syncMemBackend(r.backend || (state.settings && state.settings.memory_backend));
+}
+
+function syncMemBackend(kind){
+  [...$("memBackendSeg").children].forEach(b => b.classList.toggle("on", b.dataset.backend === kind));
+  $("memBackendHint").textContent = {
+    qwenpaw:"语义：特征哈希向量，中文 1/2-gram 切分，相似度/新鲜度/重要度三路打分",
+    simple:"关键词：只算子词重叠，零向量计算，老机型更快",
+    off:"已关闭：不写盘、不注入上下文"
+  }[kind] || "";
+}
+
+async function memBackend(kind){
+  const r = await api("/api/settings", {method:"POST", body:JSON.stringify({memory_backend:kind})});
+  if(!r.ok){ toast(r.error); return; }
+  state.settings = r.settings;
+  syncMemBackend(kind);
+  toast((r.notes || []).join(" · ") || "已切换");
+  loadMemory();
+}
+
+async function addMemory(){
+  const text = $("memText").value.trim(); if(!text){ toast("写一句要记住的"); return; }
+  const imp = parseFloat($("memImp").value || "0.6");
+  const r = await api("/api/memory", {method:"POST", body:JSON.stringify({text, importance: imp})});
+  if(!r.ok){ toast("写入失败：" + r.error); return; }
+  $("memText").value = "";
+  toast("已记住");
+  loadMemory();
+  refreshState();
+}
+
+/* ---------- 设置 ---------- */
+async function loadSettings(){
+  const r = await api("/api/settings");
+  state.settings = r;
+  applyTheme(r.theme || "dark");
+  $("verLabel").textContent = "v" + (r.version || "0.2");
+  $("pillModel").textContent = r.llm_model || r.runtime_actual;
+  $("railRuntime").textContent = r.runtime_actual;
+  fillSettings();
+}
+
+function fillSettings(){
+  const s = state.settings; if(!s) return;
+  $("setRuntime").value = s.runtime;
+  $("runtimeHint").textContent = s.runtime !== s.runtime_actual ? `当前实际：${s.runtime_actual}` : "";
+  $("setModel").value = s.llm_model;
+  $("setBaseUrl").value = s.llm_base_url;
+  $("setTemp").value = s.llm_temperature;
+  $("tempVal").textContent = s.llm_temperature;
+  $("setMemory").value = s.memory_backend;
+  $("setSubagents").value = s.quota.max_subagents_per_session;
+  $("setDepth").value = s.quota.max_depth;
+  $("setTurns").value = s.quota.max_turns_per_session;
+  $("setBeat").value = Math.round(s.quota.heartbeat_interval_s);
+  $("setBind").textContent = s.network.host + ":" + s.network.port;
+  $("setToken").value = s.network.token;
+  $("setMode").textContent = s.network.allow_lan ? "局域网/外网暴露（需自行控制 token 外泄）" : "本机独占，不出网";
+  $("setVersion").textContent = `hclaw v${s.version} · ${s.paths.data}`;
+  applyTheme(s.theme || "dark");
+}
+
+async function saveSettings(){
+  const patch = {
+    theme: (document.querySelector("#themeSeg .on") || {}).dataset?.theme || state.settings.theme,
+    runtime: $("setRuntime").value,
+    llm_model: $("setModel").value.trim(),
+    llm_base_url: $("setBaseUrl").value.trim(),
+    llm_temperature: parseFloat($("setTemp").value),
+    memory_backend: $("setMemory").value,
+    quota: {
+      max_subagents_per_session: parseInt($("setSubagents").value || "4"),
+      max_depth: parseInt($("setDepth").value || "3"),
+      max_turns_per_session: parseInt($("setTurns").value || "60"),
+      heartbeat_interval_s: parseFloat($("setBeat").value || "5"),
+    },
+  };
+  const r = await api("/api/settings", {method:"POST", body:JSON.stringify(patch)});
+  if(!r.ok){ toast("保存失败：" + r.error); return; }
+  state.settings = r.settings;
+  applyTheme(r.settings.theme);
+  fillSettings();
+  refreshState();
+  toast((r.notes || []).join(" · ") || "已保存");
+}
+
+async function loadModels(){
+  const r = await api("/api/models");
+  const dl = $("modelList"); dl.innerHTML = "";
+  (r.models || []).forEach(m => { const o = document.createElement("option"); o.value = m; dl.appendChild(o); });
+  $("setModel").placeholder = r.reachable ? "可直接输入新模型名，或点下拉" : "Ollama 不可达";
+  toast(r.reachable ? `发现 ${r.models.length} 个模型` : "Ollama 不可达（" + r.base_url + "）");
+}
+
+/* ---------- SSE ---------- */
 function connect(){
-  es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
-  es.onopen = () => pill(document.getElementById("sseState"), "SSE 已连接", "on");
-  es.onerror = () => pill(document.getElementById("sseState"), "SSE 断开", "warn");
-  const keep = ["turn.begin","turn.end","session.created","session.terminated",
-                "circuit.open","policy.denied","runtime.error","quota.exceeded","agent.spawned"];
+  if(es) es.close();  es = new EventSource(`/api/events?token=${encodeURIComponent(TOKEN)}`);
+  es.onopen = () => { $("pillSse").classList.add("on"); $("sseText").textContent = "已连接"; };
+  es.onerror = () => { $("pillSse").classList.remove("on"); $("sseText").textContent = "重连中"; };
+  const keep = ["turn.begin","turn.end","agent.spawned","agent.result","agent.error",
+                "circuit.open","policy.denied","runtime.error","quota.exceeded",
+                "session.created","session.terminated","settings.updated","ui.patch","ui.reset"];
   keep.forEach(k => es.addEventListener(k, ev => {
-    const d = JSON.parse(ev.data);
-    const box = document.getElementById("events");
+    let d = {}; try{ d = JSON.parse(ev.data); }catch(e){}
+    const box = $("events");
     const line = document.createElement("div");
     line.className = "ev";
-    line.innerHTML = `<b>${d.type}</b> ${d.session_id || ""}`;
-    box.appendChild(line);
-    if(box.children.length > 200) box.removeChild(box.firstChild);
-    box.scrollTop = box.scrollHeight;
-    if(d.type === "ui.patch"){ document.getElementById("dyn").innerHTML = d.html; }
-    if(d.type === "ui.reset"){ refresh(); }
+    const extra = d.child ? " → " + d.child : (d.task ? " " + d.task : "");
+    line.innerHTML = `<b>${esc(d.type || k)}</b> ${esc(d.session_id || "")}${esc(extra)}`;
+    box.prepend(line);
+    if(box.children.length > 120) box.removeChild(box.lastChild);
+    if(d.type === "ui.patch") $("dyn").innerHTML = d.html;
+    if(d.type === "ui.reset") refreshState();
+    if(d.type === "agent.spawned" || d.type === "agent.result" || d.type === "agent.error") loadAgents();
   }));
 }
 
-refresh();
-connect();
-setInterval(refresh, 8000);
+/* ---------- 绑定 ---------- */
+document.querySelectorAll(".nav-item").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("agentSelect").onchange = e => selectSession(e.target.value);
+$("send").onclick = send;
+$("btnNewSession").onclick = newSession;
+$("btnPause").onclick = () => sessionAction("pause");
+$("btnTerminate").onclick = () => sessionAction("terminate");
+$("input").addEventListener("keydown", e => { if(e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); });
+$("btnSpawn").onclick = spawnAgent;
+$("btnMemSearch").onclick = () => loadMemory($("memQuery").value.trim());
+$("btnMemAll").onclick = () => { $("memQuery").value = ""; loadMemory(); };
+$("btnMemAdd").onclick = addMemory;
+$("memQuery").addEventListener("keydown", e => { if(e.key === "Enter") loadMemory($("memQuery").value.trim()); });
+$("memText").addEventListener("keydown", e => { if(e.key === "Enter") addMemory(); });
+$("memBackendSeg").querySelectorAll("button").forEach(b => b.onclick = () => memBackend(b.dataset.backend));
+$("themeSeg").querySelectorAll("button").forEach(b => {
+  b.onclick = () => { [...$("themeSeg").children].forEach(x => x.classList.toggle("on", x === b)); applyTheme(b.dataset.theme); };
+});
+$("setTemp").oninput = e => $("tempVal").textContent = e.target.value;
+$("btnReloadModels").onclick = loadModels;
+$("btnSaveSettings").onclick = saveSettings;
+$("btnCopyToken").onclick = async () => {
+  try { await navigator.clipboard.writeText($("setToken").value); toast("已复制"); }
+  catch(e){ $("setToken").select(); document.execCommand("copy"); toast("已复制"); }
+};
+$("btnSnap").onclick = async () => {
+  const r = await api("/api/snapshot", {method:"POST", body:"{}"});
+  toast(r.ok ? "快照已生成：" + r.snapshot.tag : "失败：" + r.error);
+};
+$("btnUiReset").onclick = async () => { await api("/api/ui/reset", {method:"POST", body:"{}"}); refreshState(); toast("动态面板已还原"); };
+$("btnQuit").onclick = async () => {
+  if(!confirm("关闭 hclaw 服务？")) return;
+  try{ await api("/api/shutdown", {method:"POST", body:"{}"}); }catch(e){}
+  document.body.innerHTML = `<div style="display:grid;place-items:center;height:100vh;color:#888;font-size:14px">服务已退出，可以关闭这个页面。</div>`;
+};
+$("railThemeBtn").onclick = () => {
+  const cur = document.documentElement.dataset.theme;
+  const next = cur === "dark" ? "light" : "dark";
+  applyTheme(next);
+  [...$("themeSeg").children].forEach(x => x.classList.toggle("on", x.dataset.theme === next));
+  if(state.settings) api("/api/settings", {method:"POST", body:JSON.stringify({theme: next})})
+    .then(r => { if(r.ok) state.settings = r.settings; });
+};
+$("btnDrawer").onclick = () => $("drawer").classList.toggle("open");
+$("btnDrawerClose").onclick = () => $("drawer").classList.remove("open");
+document.addEventListener("keydown", e => { if(e.key === "Escape") $("drawer").classList.remove("open"); });
+window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
+  if(state.settings && state.settings.theme === "auto") applyTheme("auto");
+});
+
+/* ---------- 启动 ---------- */
+(async function boot(){
+  await loadSettings();
+  await refreshState();
+  if(!state.sessions.length){ await newSession(); }
+  else { await selectSession(state.sessions[0].id); }
+  await loadAgents();
+  await loadMemory();
+  if(!/[?&]nosse=1/.test(location.search)) connect();
+  $("pillSse").classList.add("on"); $("sseText").textContent = "已连接";
+  const initial = (location.hash || "").replace("#", "");
+  if(["chat","agents","memory","settings"].includes(initial)) setView(initial);
+  setInterval(refreshState, 8000);
+})();
 </script>
 </body>
 </html>

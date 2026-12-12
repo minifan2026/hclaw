@@ -121,6 +121,24 @@
 - 默认一次性：本轮结束立即 `terminate("one_shot_recycled")` 并注销，不留悬挂会话。
 - 配额按**累计派生数**计（`spawned_total`），会话终止时清零。并发型配额由 `CircuitBreaker._children` 另计。
 
+### 5.3 显式派生子 Agent（`spawn_agent`）
+
+控制台「Agent」页走的不是一次性回收路径，而是把人看得见的那条路：
+
+```
+POST /api/agents/spawn {parent, task, role}
+  → 配额校验（累计派生 < max_subagents_per_session）
+  → 建子会话（meta.parent / meta.task / meta.status=running）
+  → 登记 registry + heartbeat，父会话 children 追加
+  → asyncio.create_task(_run_child)：子会话自己跑一次 runtime.think
+  → 成功：meta.status=done、meta.result=输出、elapsed_ms 计时；
+          结果同时 append 到父会话 history（dir=child），并广播 agent.result
+  → 失败：meta.status=error，广播 agent.error（不静默）
+  → finally：释放并发计数，子会话 idle 驻留（可查、可复盘，不悬挂）
+```
+
+`GET /api/agents` 是唯一读口：`agents[]`（id/label/persona/parent/state/status/task/result/turn/children/age_s）+ `quota`。前端据此画层级与配额条，不再猜状态。
+
 ---
 
 ## 6. 权限模型
@@ -204,6 +222,18 @@ score = 0.62 * cosine(embed(q), embed(item))
 - 近重复（余弦 ≥ 0.95，同 namespace）直接命中已有条目，不新增——防"记忆通胀"。
 - `decay(floor=0.05)` 淘汰长期未召回的低重要度条目；`importance ≥ 0.8` 永久保留。
 - `recall()` 默认返回 ≤ 5 条，禁止整库倾倒进上下文。
+
+### 8.1 记忆后端可切换（`ext/memory_backends.py`）
+
+同一份 JSONL 存储上挂三种实现，接口完全一致（`remember / recall / items_page / forget / purge / decay / stats / summary`）：
+
+| 后端 | 打分 | 适用 |
+| --- | --- | --- |
+| `qwenpaw`（默认） | 余弦相似 0.62 + 新鲜度 0.23 + 重要度 0.15 | 语义召回，要"真记得" |
+| `simple` | 子词重叠 0.7 + 新鲜度 0.2 + 重要度 0.1 | 老机型 / 只要零向量开销 |
+| `off` | 不写盘、不召回、不注入 | 隐私敏感 / 演示 |
+
+切换语义：`MemoryService.switch(kind)` 就地重建实现对象，**不丢数据**；`off` 下 `remember` 抛错而不是假装成功。设置页改动会立刻生效并落盘到 `config.json`。
 
 ---
 
@@ -289,10 +319,29 @@ checkpoints/<tag>/
 | POST | `/api/ui/reset` | — | 清空临时覆盖 |
 | POST | `/api/snapshot` | — | `{snapshot}` |
 | GET | `/api/skills` | — | `{skills[]}` |
+| GET | `/api/settings` | — | 主题、后端、模型、配额、网络、路径 |
+| POST | `/api/settings` | `{theme?, runtime?, llm_model?, ..., quota?}` | `{applied, notes, settings}`，就地生效并落盘 |
+| GET | `/api/agents` | — | `{agents[], roots[], quota}` |
+| POST | `/api/agents` | `{label?}` | 新建根 Agent（即会话） |
+| POST | `/api/agents/spawn` | `{parent, task, role?}` | `{child, agents}` |
+| POST | `/api/agents/stop` | `{agent}` | 终止某个 Agent |
+| GET | `/api/session/history` | `session` | `{session, history[]}`，用于刷新后回显 |
+| GET | `/api/memory/list` | `limit, namespace?` | `{items[], stats}` |
+| POST | `/api/memory` | `{text, importance?, tags?, namespace?}` | `{item}` |
+| POST | `/api/memory/delete` | `{id}` | 删除单条 |
+| GET | `/api/models` | — | Ollama 可达性与模型清单 |
+| POST | `/api/shutdown` | — | 1 秒后退出进程 |
 
 SSE 事件类型：`session.created`、`session.paused`、`session.terminated`、
-`turn.begin`、`turn.end`、`agent.spawned`、`circuit.open`、`policy.denied`、
-`runtime.error`、`quota.exceeded`、`ui.patch`、`ui.reset`。
+`turn.begin`、`turn.end`、`agent.spawned`、`agent.result`、`agent.error`、
+`circuit.open`、`policy.denied`、`runtime.error`、`quota.exceeded`、
+`settings.updated`、`ui.patch`、`ui.reset`。
+
+### 12.1 主题与配置
+
+- 主题 `dark / light / auto` 存 `config.json`，前端即时应用（`data-theme`），`auto` 跟随系统 `prefers-color-scheme`。
+- 设置页保存走 `POST /api/settings`：能就地生效的后端/模型/记忆/配额立即重建对象；端口改动需重启（响应里给 note，不假装热更）。
+- 配置写盘 `chmod 600`；token 在页面里以占位符 `{{TOKEN}}` 注入，静态资源与首页免鉴权、接口全鉴权。
 
 ---
 
