@@ -28,12 +28,12 @@
 
 ## 下载与签名
 
-到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw.exe`（单文件，9.8 MB，双击默认 `serve`）：
+到 [Releases](https://github.com/minifan2026/hclaw/releases) 取 `hclaw-0.1.0-win64.exe`（单文件，9.8 MB，双击默认 `serve`）：
 
 ```powershell
-.\hclaw.exe doctor                                  # 含 Ollama 探活
-.\hclaw.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
-.\hclaw.exe serve --runtime ollama --model qwen2.5:7b-instruct
+.\hclaw-0.1.0-win64.exe doctor                                  # 含 Ollama 探活
+.\hclaw-0.1.0-win64.exe ask "用一句话说明默认绑定地址" -v        # 实测 ~2s 出结果
+.\hclaw-0.1.0-win64.exe serve --runtime ollama --model qwen2.5:7b-instruct
 ```
 
 EXE 用与 TeacherBox 相同的代码签名证书（`CN=minifan, O=minifan`，自签）：
